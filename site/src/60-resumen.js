@@ -97,18 +97,6 @@ function renderResumen() {
     }).join('') + '</div>' : '<div class="vacio">Sin ingresos en este periodo.</div>') + '</div>';
   html += '</div>';
 
-  /* Totales por moneda */
-  const porMoneda = totalesPorMoneda(movs);
-  const claves = Object.keys(porMoneda);
-  if (claves.length > 1) {
-    html += '<div class="seccion tarjeta"><h3>💱 Totales por moneda</h3>';
-    claves.forEach(function (c) {
-      html += '<div class="fila-info"><span>' + esc(ESTADO.monedas[c] ? ESTADO.monedas[c].nombre : c) + ' (' + esc(simboloMoneda(c)) + ')</span>' +
-        '<b>' + dinero(porMoneda[c].ingresos, c) + ' / ' + dinero(porMoneda[c].gastos, c) + '</b></div>';
-    });
-    html += '<div class="pequeno mt">Los totales del resumen están convertidos a ' + esc(ESTADO.monedas[ESTADO.moneda].nombre) + ' (' + esc(simboloMoneda(ESTADO.moneda)) + ') usando el tipo de cambio de Ajustes.</div>';
-    html += '</div>';
-  }
 
   /* Presupuestos */
   const presup = ESTADO.presupuestos.map(function (p) {

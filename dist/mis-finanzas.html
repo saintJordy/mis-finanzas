@@ -1074,7 +1074,7 @@ function numero(n, dec) {
 }
 
 function simboloMoneda(cod) {
-  const m = { COP: '$', USD: 'US$', EUR: '€', MXN: '$', ARS: '$', CLP: '$' };
+  const m = { COP: '$' };
   return m[cod] || cod + ' ';
 }
 
@@ -1273,6 +1273,8 @@ function restablecerEnBlanco() {
 /* ---------- pantalla de bloqueo al abrir la app ---------- */
 
 function abrirPantallaBloqueo() {
+  const hayClave = claveConfigurada();
+
   const velo = document.createElement('div');
   velo.className = 'bloqueo';
   velo.id = 'pantalla-bloqueo';
@@ -1282,16 +1284,27 @@ function abrirPantallaBloqueo() {
         '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>' +
       '</div>' +
       '<h2>Mis Finanzas</h2>' +
-      '<div class="sub">Escribe tu clave de 4 dígitos para entrar.</div>' +
+      '<div class="sub">' + (hayClave
+        ? 'Escribe tu clave de 4 dígitos para entrar.'
+        : 'Crea tu clave de 4 dígitos. La app la pedirá cada vez que se abra.') + '</div>' +
       '<input id="pin-entrada" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" placeholder="••••" aria-label="Clave de 4 dígitos">' +
+      (hayClave ? '' : '<input id="pin-entrada2" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" placeholder="••••" aria-label="Repite la clave" style="margin-top:10px">') +
       '<div class="bloqueo-error" id="bloqueo-error"></div>' +
-      '<button type="button" class="btn primario bloque" id="bloqueo-entrar">Entrar</button>' +
+      '<button type="button" class="btn primario bloque" id="bloqueo-entrar" style="margin-top:12px">' + (hayClave ? 'Entrar' : 'Guardar y entrar') + '</button>' +
       '<div class="bloqueo-ayuda">Los datos siguen guardados en este dispositivo.<br>Si olvidaste la clave, tienes que borrar los datos del sitio en el navegador.</div>' +
     '</div>';
   document.body.appendChild(velo);
 
   const entrada = $('#pin-entrada', velo);
+  const entrada2 = hayClave ? null : $('#pin-entrada2', velo);
   const error = $('#bloqueo-error', velo);
+
+  function entrar() {
+    velo.remove();
+    document.body.style.overflow = '';
+    render();
+    toast('Bienvenido', 'ok');
+  }
 
   function intentar() {
     const v = (entrada.value || '').trim();
@@ -1301,16 +1314,25 @@ function abrirPantallaBloqueo() {
       entrada.focus();
       return;
     }
+    if (!hayClave) {
+      const w = (entrada2.value || '').trim();
+      if (w !== v) {
+        error.textContent = 'Las dos claves no son iguales.';
+        entrada2.value = '';
+        entrada2.focus();
+        return;
+      }
+      guardarClave(v);
+      entrar();
+      return;
+    }
     if (!claveEsCorrecta(v)) {
       error.textContent = 'Clave incorrecta.';
       entrada.value = '';
       entrada.focus();
       return;
     }
-    velo.remove();
-    document.body.style.overflow = '';
-    render();
-    toast('Bienvenido', 'ok');
+    entrar();
   }
 
   $('#bloqueo-entrar', velo).addEventListener('click', intentar);
@@ -1322,10 +1344,10 @@ function abrirPantallaBloqueo() {
   setTimeout(function () { entrada.focus(); }, 80);
 }
 
-/* Si hay clave, la app se abre bloqueada hasta escribirla.
-   Si no hay clave todavía, la app abre normal (la clave se crea en Ajustes). */
+/* La app se abre siempre bloqueada: si no hay clave, la primera vez se crea.
+   La APK del celular es la excepción (allí no se pide la clave al abrir). */
 function bloquearSiHayClave() {
-  if (!claveConfigurada()) return;
+  if (window.__MF_SIN_BLOQUEO === true) return;
   abrirPantallaBloqueo();
 }
 
@@ -1364,8 +1386,7 @@ const CUENTAS_INICIALES = [
 ];
 
 const MONEDAS_INICIALES = {
-  COP: { nombre: 'Peso colombiano', simbolo: '$' },
-  USD: { nombre: 'Dólar americano', simbolo: 'US$' }
+  COP: { nombre: 'Peso colombiano', simbolo: '$' }
 };
 
 let ESTADO = null;
@@ -1378,7 +1399,7 @@ function estadoVacio() {
     creado: new Date().toISOString(),
     moneda: 'COP',
     monedas: JSON.parse(JSON.stringify(MONEDAS_INICIALES)),
-    tipoCambio: { COP: 1, USD: 4300 },
+    tipoCambio: { COP: 1 },
     categorias: JSON.parse(JSON.stringify(CATEGORIAS_INICIALES)),
     cuentas: JSON.parse(JSON.stringify(CUENTAS_INICIALES)),
     movimientos: [],
@@ -1390,29 +1411,40 @@ function estadoVacio() {
   };
 }
 
-/* Migracion de la moneda: la app antes usaba soles (PEN) y ahora usa pesos
-   colombianos (COP). Se cambia la moneda de lo que ya estaba guardado SIN
-   tocar los montos, para que el usuario no pierda lo que ya registro.
-   (Si los montos estaban en soles, la app avisa y se pueden convertir.) */
+/* Migracion de la moneda: la app antes manejava soles (PEN) y dolares (USD);
+   ahora maneja solo pesos colombianos (COP).
+   - Los soles se cambian de etiqueta SIN tocar el monto (el usuario ya habia
+     escrito esas cifras y no se deben perder).
+   - Los dolares SI se convierten, usando el tipo de cambio que estaba
+     guardado (o 4300 si no habia). */
 function migrarMoneda(datos) {
-  if (!datos || !datos.monedas) return datos;
-  const tieneSoles = datos.monedas.PEN || datos.moneda === 'PEN';
-  if (!tieneSoles) return datos;
+  if (!datos) return datos;
+  const monedas = datos.monedas || {};
+  const tieneSoles = monedas.PEN || datos.moneda === 'PEN';
+  const tieneDolar = monedas.USD || datos.moneda === 'USD';
+  if (!tieneSoles && !tieneDolar) return datos;
 
-  if (!datos.monedas.COP) datos.monedas.COP = { nombre: 'Peso colombiano', simbolo: '$' };
-  delete datos.monedas.PEN;
+  const tasaDolar = (datos.tipoCambio && datos.tipoCambio.USD > 0) ? datos.tipoCambio.USD : 4300;
+
+  function aPesos(monto, moneda) {
+    if (moneda === 'USD') return Math.round(monto * tasaDolar * 100) / 100;
+    return monto;
+  }
 
   datos.moneda = 'COP';
-  if (!datos.tipoCambio) datos.tipoCambio = {};
-  datos.tipoCambio.COP = 1;
-  /* El tipo de cambio del dolar tambien cambia: antes era "1 USD = 3.75 PEN",
-     ahora es "1 USD = 4300 COP". */
-  datos.tipoCambio.USD = 4300;
-  delete datos.tipoCambio.PEN;
+  datos.monedas = { COP: { nombre: 'Peso colombiano', simbolo: '$' } };
+  datos.tipoCambio = { COP: 1 };
 
   ['movimientos', 'deudas', 'presupuestos', 'metas', 'recurrentes'].forEach(function (k) {
     (datos[k] || []).forEach(function (x) {
-      if (x.moneda === 'PEN') x.moneda = 'COP';
+      const m0 = x.moneda;
+      if (m0 && m0 !== 'COP') {
+        if (x.monto != null) x.monto = aPesos(x.monto, m0);
+        if (x.montoTotal != null) x.montoTotal = aPesos(x.montoTotal, m0);
+        if (x.limite != null) x.limite = aPesos(x.limite, m0);
+        if (x.objetivo != null) x.objetivo = aPesos(x.objetivo, m0);
+        x.moneda = 'COP';
+      }
     });
   });
 
@@ -1431,8 +1463,8 @@ function cargarEstado() {
   datos = migrarMoneda(datos);
   const base = estadoVacio();
   ESTADO = Object.assign(base, datos);
-  ESTADO.monedas = Object.assign(JSON.parse(JSON.stringify(MONEDAS_INICIALES)), datos.monedas || {});
-  ESTADO.tipoCambio = Object.assign({ COP: 1, USD: 4300 }, datos.tipoCambio || {});
+  ESTADO.monedas = JSON.parse(JSON.stringify(MONEDAS_INICIALES));
+  ESTADO.tipoCambio = { COP: 1 };
   ESTADO.ajustes = Object.assign({ instalable: false, demo: false, modo: 'auto', clave: '' }, datos.ajustes || {});
   ['categorias', 'cuentas', 'movimientos', 'deudas', 'recurrentes', 'presupuestos', 'metas'].forEach(function (k) {
     if (!Array.isArray(ESTADO[k])) ESTADO[k] = [];
@@ -1490,10 +1522,6 @@ function convertir(monto, moneda, destino) {
 
 function aMonedaBase(monto, moneda) {
   return moneda === 'COP' ? redondear2(monto) : redondear2(monto * tasa(moneda));
-}
-
-function simbolosMoneda() {
-  return Object.keys(ESTADO.monedas);
 }
 
 /* ---------- movimientos ---------- */
@@ -1560,18 +1588,6 @@ function totalesDe(movs, monedaDestino) {
     ingresosPendientes: redondear2(pendIngresos),
     gastosPendientes: redondear2(pendGastos)
   };
-}
-
-function totalesPorMoneda(movs) {
-  const res = {};
-  movs.forEach(function (m) {
-    const c = m.moneda || 'COP';
-    if (!res[c]) res[c] = { ingresos: 0, gastos: 0 };
-    if (m.tipo === 'ingreso') res[c].ingresos = redondear2(res[c].ingresos + m.monto);
-    else res[c].gastos = redondear2(res[c].gastos + m.monto);
-  });
-  Object.keys(res).forEach(function (c) { res[c].balance = redondear2(res[c].ingresos - res[c].gastos); });
-  return res;
 }
 
 function desglosePorCategoria(movs, tipo, monedaDestino) {
@@ -1773,7 +1789,7 @@ function datosDemo() {
   meses.forEach(function (m, idx) {
     mov.push({ tipo: 'ingreso', monto: 3200000, moneda: 'COP', fecha: m + '-05', categoriaId: cat('c_sueldo'), cuentaId: 'k_principal', nota: 'Sueldo mensual', estado: 'pagado' });
     if (idx === 2) {
-      mov.push({ tipo: 'ingreso', monto: 850, moneda: 'USD', fecha: m + '-14', categoriaId: cat('c_freelance'), cuentaId: 'k_movil', nota: 'Trabajo por la tarde', estado: 'pagado' });
+      mov.push({ tipo: 'ingreso', monto: 3655000, moneda: 'COP', fecha: m + '-14', categoriaId: cat('c_freelance'), cuentaId: 'k_movil', nota: 'Trabajo por la tarde', estado: 'pagado' });
     }
     const gastos = [
       ['c_alimentacion', 620000, 'k_efectivo', 'Supermercado y mercado'],
@@ -2043,12 +2059,6 @@ function opcionesCategorias(tipo, seleccionado) {
 function opcionesCuentas(seleccionado) {
   return ESTADO.cuentas.map(function (c) {
     return '<option value="' + esc(c.id) + '"' + (c.id === seleccionado ? ' selected' : '') + '>' + esc(c.nombre) + '</option>';
-  }).join('');
-}
-
-function opcionesMonedas(seleccionado) {
-  return simbolosMoneda().map(function (m) {
-    return '<option value="' + m + '"' + (m === seleccionado ? ' selected' : '') + '>' + esc(ESTADO.monedas[m].nombre + ' (' + simboloMoneda(m) + ')') + '</option>';
   }).join('');
 }
 
@@ -2387,7 +2397,7 @@ function renderMovimientos() {
         '<div class="cuerpo">' +
           '<div class="titulo">' + esc(m.nota || c.nombre) + '</div>' +
           '<div class="sub">' + esc(c.nombre) + ' · ' + esc(k.nombre) + ' · ' + fechaCorta(m.fecha) + '</div>' +
-          '<div class="sub">' + (m.moneda !== ESTADO.moneda ? '<span class="chip">' + esc(simboloMoneda(m.moneda)) + ' ' + numero(m.monto) + '</span> ' : '') +
+          '<div class="sub">' +
             (m.estado === 'pendiente' ? '<span class="chip aviso">Pendiente</span>' : '') +
             (m.comprobante ? '<span class="chip pri">Comprobante</span>' : '') + '</div>' +
         '</div>' +
@@ -2457,10 +2467,7 @@ function abrirFormMovimiento(id, tipoPorDefecto) {
     '</div>' +
     '<input type="hidden" id="fm-id" value="' + esc(id || '') + '">' +
     '<input type="hidden" id="fm-tipo-val" value="' + tipo + '">' +
-    '<div class="fila">' +
-      '<div><label for="fm-monto">Monto</label><input id="fm-monto" type="number" inputmode="decimal" step="0.01" min="0" required placeholder="0.00" value="' + (m ? m.monto : '') + '"></div>' +
-      '<div><label for="fm-moneda">Moneda</label><select id="fm-moneda">' + opcionesMonedas(m ? m.moneda : ESTADO.moneda) + '</select></div>' +
-    '</div>' +
+    '<div class="campo"><label for="fm-monto">Monto en pesos</label><input id="fm-monto" type="number" inputmode="decimal" step="0.01" min="0" required placeholder="0.00" value="' + (m ? m.monto : '') + '"></div>' +
     '<div class="fila">' +
       '<div><label for="fm-fecha">Fecha</label><input id="fm-fecha" type="date" required value="' + esc(m ? m.fecha : hoyISO()) + '"></div>' +
       '<div><label for="fm-estado">Estado</label><select id="fm-estado">' +
@@ -2497,7 +2504,7 @@ function abrirFormMovimiento(id, tipoPorDefecto) {
           const datos = {
             tipo: $('#fm-tipo-val').value,
             monto: Number($('#fm-monto').value),
-            moneda: $('#fm-moneda').value,
+            moneda: 'COP',
             fecha: $('#fm-fecha').value,
             estado: $('#fm-estado').value,
             categoriaId: $('#fm-categoria').value,
@@ -2761,10 +2768,7 @@ function abrirFormDeuda(id) {
         '<option value="persona"' + (!d || d.tipoAcreedor === 'persona' ? ' selected' : '') + '>Persona</option>' +
       '</select></div>' +
     '</div>' +
-    '<div class="fila">' +
-      '<div><label for="fd-monto">Monto total</label><input id="fd-monto" type="number" inputmode="decimal" step="0.01" min="0" required placeholder="0.00" value="' + (d ? d.montoTotal : '') + '"></div>' +
-      '<div><label for="fd-moneda">Moneda</label><select id="fd-moneda">' + opcionesMonedas(d ? d.moneda : ESTADO.moneda) + '</select></div>' +
-    '</div>' +
+    '<div class="campo"><label for="fd-monto">Monto total en pesos</label><input id="fd-monto" type="number" inputmode="decimal" step="0.01" min="0" required placeholder="0.00" value="' + (d ? d.montoTotal : '') + '"></div>' +
     '<div class="fila">' +
       '<div><label for="fd-cuotas">Número de cuotas</label><input id="fd-cuotas" type="number" min="1" max="360" step="1" required value="' + (d ? d.numCuotas : 12) + '"></div>' +
       '<div><label for="fd-tasa">Tasa de interés anual (%)</label><input id="fd-tasa" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0 = sin interés" value="' + (d ? (d.tasaAnual || '') : '') + '"></div>' +
@@ -2792,7 +2796,7 @@ function abrirFormDeuda(id) {
             acreedor: $('#fd-acreedor').value.trim(),
             tipoAcreedor: $('#fd-tipo').value,
             montoTotal: Number($('#fd-monto').value),
-            moneda: $('#fd-moneda').value,
+            moneda: 'COP',
             numCuotas: parseInt($('#fd-cuotas').value, 10),
             tasaAnual: Number($('#fd-tasa').value) || 0,
             fechaInicio: $('#fd-inicio').value,
@@ -2828,7 +2832,7 @@ function abrirFormDeuda(id) {
     const monto = Number($('#fd-monto').value) || 0;
     const n = parseInt($('#fd-cuotas').value, 10) || 1;
     const tasa = Number($('#fd-tasa').value) || 0;
-    const moneda = $('#fd-moneda').value;
+    const moneda = 'COP';
     const inicio = $('#fd-inicio').value || hoyISO();
     const caja = $('#fd-preview');
     if (!monto) { caja.textContent = 'Completa los datos para ver la cuota calculada.'; return; }
@@ -2843,7 +2847,7 @@ function abrirFormDeuda(id) {
         : 'Sin interés: ' + dinero(cuotas[0].monto, moneda) + ' por cuota, hasta ' + fechaCorta(ultima.fecha) + '.');
   }
 
-  ['#fd-monto', '#fd-cuotas', '#fd-tasa', '#fd-moneda', '#fd-inicio'].forEach(function (sel) {
+  ['#fd-monto', '#fd-cuotas', '#fd-tasa', '#fd-inicio'].forEach(function (sel) {
     const el = $(sel, api.elemento);
     if (el) el.addEventListener('input', previsualizar);
     if (el) el.addEventListener('change', previsualizar);
@@ -3425,18 +3429,6 @@ function renderResumen() {
     }).join('') + '</div>' : '<div class="vacio">Sin ingresos en este periodo.</div>') + '</div>';
   html += '</div>';
 
-  /* Totales por moneda */
-  const porMoneda = totalesPorMoneda(movs);
-  const claves = Object.keys(porMoneda);
-  if (claves.length > 1) {
-    html += '<div class="seccion tarjeta"><h3>💱 Totales por moneda</h3>';
-    claves.forEach(function (c) {
-      html += '<div class="fila-info"><span>' + esc(ESTADO.monedas[c] ? ESTADO.monedas[c].nombre : c) + ' (' + esc(simboloMoneda(c)) + ')</span>' +
-        '<b>' + dinero(porMoneda[c].ingresos, c) + ' / ' + dinero(porMoneda[c].gastos, c) + '</b></div>';
-    });
-    html += '<div class="pequeno mt">Los totales del resumen están convertidos a ' + esc(ESTADO.monedas[ESTADO.moneda].nombre) + ' (' + esc(simboloMoneda(ESTADO.moneda)) + ') usando el tipo de cambio de Ajustes.</div>';
-    html += '</div>';
-  }
 
   /* Presupuestos */
   const presup = ESTADO.presupuestos.map(function (p) {
@@ -3887,8 +3879,7 @@ function abrirFormPresupuesto(id) {
         const sel = p ? p.categoriaId === c.id : (c.id === (catsGasto[0] || {}).id);
         return '<option value="' + esc(c.id) + '"' + (sel ? ' selected' : '') + '>' + esc(c.nombre) + '</option>';
       }).join('') + '</select></div>' +
-      '<div class="fila"><div><label for="pr-limite">Límite mensual</label><input id="pr-limite" type="number" step="0.01" min="0" required value="' + (p ? p.limite : '') + '"></div>' +
-      '<div><label for="pr-moneda">Moneda</label><select id="pr-moneda">' + opcionesMonedas(p ? p.moneda : ESTADO.moneda) + '</select></div></div>' +
+      '<div class="campo"><label for="pr-limite">Límite mensual en pesos</label><input id="pr-limite" type="number" step="0.01" min="0" required value="' + (p ? p.limite : '') + '"></div>' +
       '<div class="pequeno">La app te avisa cuando gastes el 80% o más de este límite.</div>',
     botonera: [
       { texto: 'Cancelar' },
@@ -3897,7 +3888,7 @@ function abrirFormPresupuesto(id) {
         alClicar: function (mo) {
           const categoriaId = $('#pr-cat').value;
           const limite = Number($('#pr-limite').value);
-          const moneda = $('#pr-moneda').value;
+          const moneda = 'COP';
           if (!limite || limite <= 0) { toast('Escribe un límite mayor que cero.', 'mal'); return; }
           if (p) { p.categoriaId = categoriaId; p.limite = limite; p.moneda = moneda; }
           else ESTADO.presupuestos.push({ id: uid('p'), categoriaId: categoriaId, limite: limite, moneda: moneda });
@@ -3971,8 +3962,7 @@ function abrirFormRecurrente(id) {
     titulo: r ? 'Editar gasto recurrente' : 'Nuevo gasto recurrente',
     cuerpo:
       '<div class="campo"><label for="rc-nombre">Nombre</label><input id="rc-nombre" type="text" required placeholder="Ej.: Alquiler" value="' + esc(r ? r.nombre : '') + '"></div>' +
-      '<div class="fila"><div><label for="rc-monto">Monto</label><input id="rc-monto" type="number" step="0.01" min="0" required value="' + (r ? r.monto : '') + '"></div>' +
-      '<div><label for="rc-moneda">Moneda</label><select id="rc-moneda">' + opcionesMonedas(r ? r.moneda : ESTADO.moneda) + '</select></div></div>' +
+      '<div class="campo"><label for="rc-monto">Monto en pesos</label><input id="rc-monto" type="number" step="0.01" min="0" required value="' + (r ? r.monto : '') + '"></div>' +
       '<div class="fila"><div><label for="rc-dia">Día del mes</label><input id="rc-dia" type="number" min="1" max="31" required value="' + (r ? r.diaMes : 1) + '"></div>' +
       '<div><label for="rc-categoria">Categoría</label><select id="rc-categoria">' + opcionesCategorias('gasto', r ? r.categoriaId : '') + '</select></div></div>' +
       '<div class="campo"><label for="rc-cuenta">Cuenta</label><select id="rc-cuenta">' + opcionesCuentas(r ? r.cuentaId : (ESTADO.cuentas[0] || {}).id) + '</select></div>',
@@ -3985,7 +3975,7 @@ function abrirFormRecurrente(id) {
             nombre: $('#rc-nombre').value.trim(),
             tipo: 'gasto',
             monto: Number($('#rc-monto').value),
-            moneda: $('#rc-moneda').value,
+            moneda: 'COP',
             diaMes: Math.min(31, Math.max(1, parseInt($('#rc-dia').value, 10) || 1)),
             categoriaId: $('#rc-categoria').value,
             cuentaId: $('#rc-cuenta').value,
@@ -4064,8 +4054,7 @@ function abrirFormMeta(id) {
     titulo: m ? 'Editar meta' : 'Nueva meta de ahorro',
     cuerpo:
       '<div class="campo"><label for="mt-nombre">Nombre de la meta</label><input id="mt-nombre" type="text" required placeholder="Ej.: Fondo de emergencia" value="' + esc(m ? m.nombre : '') + '"></div>' +
-      '<div class="fila"><div><label for="mt-objetivo">Monto objetivo</label><input id="mt-objetivo" type="number" step="0.01" min="0" required value="' + (m ? m.objetivo : '') + '"></div>' +
-      '<div><label for="mt-moneda">Moneda</label><select id="mt-moneda">' + opcionesMonedas(m ? m.moneda : ESTADO.moneda) + '</select></div></div>' +
+      '<div class="campo"><label for="mt-objetivo">Monto objetivo en pesos</label><input id="mt-objetivo" type="number" step="0.01" min="0" required value="' + (m ? m.objetivo : '') + '"></div>' +
       '<div class="campo"><label for="mt-fecha">Fecha objetivo</label><input id="mt-fecha" type="date" value="' + esc(m ? (m.fechaObjetivo || '') : '') + '"></div>',
     botonera: [
       { texto: 'Cancelar' },
@@ -4075,7 +4064,7 @@ function abrirFormMeta(id) {
           const datos = {
             nombre: $('#mt-nombre').value.trim(),
             objetivo: Number($('#mt-objetivo').value),
-            moneda: $('#mt-moneda').value,
+            moneda: 'COP',
             fechaObjetivo: $('#mt-fecha').value
           };
           if (!datos.nombre) { toast('Escribe un nombre.', 'mal'); return; }
@@ -4306,12 +4295,7 @@ function renderAjustes() {
   let html = '';
 
   html += '<div class="seccion tarjeta"><h3>💱 Moneda</h3>' +
-    '<div class="fila">' +
-      '<div><label for="aj-moneda">Moneda por defecto</label><select id="aj-moneda">' + opcionesMonedas(ESTADO.moneda) + '</select></div>' +
-      '<div><label for="aj-tasa">Tipo de cambio (1 ' + esc(simboloMoneda('USD')) + ' = ? ' + esc(simboloMoneda('COP')) + ')</label>' +
-      '<input id="aj-tasa" type="number" step="0.001" min="0.001" value="' + (ESTADO.tipoCambio.USD || 4300) + '"></div>' +
-    '</div>' +
-    '<div class="pequeno mt">Los totales del resumen se convierten a la moneda por defecto. Los movimientos guardan su propia moneda.</div>' +
+    '<div class="pequeno">Todo se maneja en <b>pesos colombianos ($)</b>. No hay conversión: lo que registras es lo que ves en el resumen, en las cuotas y en el PDF.</div>' +
     '</div>';
 
   html += '<div class="seccion tarjeta"><h3>🏷️ Categorías <span class="contador">' + ESTADO.categorias.length + '</span></h3>' +
@@ -4387,7 +4371,7 @@ function renderAjustes() {
 
   html += '<div class="seccion tarjeta"><h3>🔐 Clave interna</h3>' +
     '<div class="pequeno mb">Clave de 4 dígitos que pides para dejar la app en blanco o borrar todo. Se guarda solo en este dispositivo, como hash, y nunca sale por la red.</div>' +
-    '<div class="fila-info"><span>Estado</span><b>' + (claveConfigurada() ? 'Clave configurada' : 'Sin clave') + '</b></div>' +
+    '<div class="fila-info"><span>Estado</span><b>' + (claveConfigurada() ? 'Clave configurada' : 'Sin clave (se creará al abrir la app)') + '</b></div>' +
     '<div class="botonera">' +
       '<button class="btn" id="btn-clave">' + (claveConfigurada() ? 'Cambiar la clave' : 'Establecer clave') + '</button>' +
       (claveConfigurada() ? '<button class="btn chico peligro" id="btn-quitar-clave">Quitar la clave</button>' : '') +
@@ -4402,16 +4386,6 @@ function renderAjustes() {
 
   cont.innerHTML = html;
 
-  $('#aj-moneda', cont).addEventListener('change', function (e) {
-    ESTADO.moneda = e.target.value;
-    guardarEstado();
-    render();
-    toast('Moneda por defecto: ' + ESTADO.monedas[ESTADO.moneda].nombre, 'ok');
-  });
-  $('#aj-tasa', cont).addEventListener('change', function (e) {
-    const v = Number(e.target.value);
-    if (v > 0) { ESTADO.tipoCambio.USD = v; guardarEstado(); render(); toast('Tipo de cambio actualizado', 'ok'); }
-  });
   $('#btn-cat-nueva', cont).addEventListener('click', function () { abrirFormCategoria(); });
   $('#btn-cuenta-nueva', cont).addEventListener('click', function () { abrirFormCuenta(); });
   $('#btn-exportar-json', cont).addEventListener('click', exportarCopia);
@@ -4724,10 +4698,11 @@ function fusionarDatos(datos) {
     ESTADO[lista] = existentes;
   });
 
-  /* Los ajustes del archivo se adoptan si el de este dispositivo está vacío. */
-  if (datos.moneda) ESTADO.moneda = datos.moneda;
-  if (datos.tipoCambio) ESTADO.tipoCambio = Object.assign(ESTADO.tipoCambio, datos.tipoCambio);
-  if (datos.monedas) ESTADO.monedas = Object.assign(ESTADO.monedas, datos.monedas);
+  /* La copia puede venir de otra version: se pasa a pesos antes de adoptarla. */
+  datos = migrarMoneda(datos);
+  ESTADO.moneda = 'COP';
+  ESTADO.monedas = JSON.parse(JSON.stringify(MONEDAS_INICIALES));
+  ESTADO.tipoCambio = { COP: 1 };
 
   return resultado;
 }

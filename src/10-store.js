@@ -32,8 +32,7 @@ const CUENTAS_INICIALES = [
 ];
 
 const MONEDAS_INICIALES = {
-  COP: { nombre: 'Peso colombiano', simbolo: '$' },
-  USD: { nombre: 'Dólar americano', simbolo: 'US$' }
+  COP: { nombre: 'Peso colombiano', simbolo: '$' }
 };
 
 let ESTADO = null;
@@ -46,7 +45,7 @@ function estadoVacio() {
     creado: new Date().toISOString(),
     moneda: 'COP',
     monedas: JSON.parse(JSON.stringify(MONEDAS_INICIALES)),
-    tipoCambio: { COP: 1, USD: 4300 },
+    tipoCambio: { COP: 1 },
     categorias: JSON.parse(JSON.stringify(CATEGORIAS_INICIALES)),
     cuentas: JSON.parse(JSON.stringify(CUENTAS_INICIALES)),
     movimientos: [],
@@ -58,29 +57,40 @@ function estadoVacio() {
   };
 }
 
-/* Migracion de la moneda: la app antes usaba soles (PEN) y ahora usa pesos
-   colombianos (COP). Se cambia la moneda de lo que ya estaba guardado SIN
-   tocar los montos, para que el usuario no pierda lo que ya registro.
-   (Si los montos estaban en soles, la app avisa y se pueden convertir.) */
+/* Migracion de la moneda: la app antes manejava soles (PEN) y dolares (USD);
+   ahora maneja solo pesos colombianos (COP).
+   - Los soles se cambian de etiqueta SIN tocar el monto (el usuario ya habia
+     escrito esas cifras y no se deben perder).
+   - Los dolares SI se convierten, usando el tipo de cambio que estaba
+     guardado (o 4300 si no habia). */
 function migrarMoneda(datos) {
-  if (!datos || !datos.monedas) return datos;
-  const tieneSoles = datos.monedas.PEN || datos.moneda === 'PEN';
-  if (!tieneSoles) return datos;
+  if (!datos) return datos;
+  const monedas = datos.monedas || {};
+  const tieneSoles = monedas.PEN || datos.moneda === 'PEN';
+  const tieneDolar = monedas.USD || datos.moneda === 'USD';
+  if (!tieneSoles && !tieneDolar) return datos;
 
-  if (!datos.monedas.COP) datos.monedas.COP = { nombre: 'Peso colombiano', simbolo: '$' };
-  delete datos.monedas.PEN;
+  const tasaDolar = (datos.tipoCambio && datos.tipoCambio.USD > 0) ? datos.tipoCambio.USD : 4300;
+
+  function aPesos(monto, moneda) {
+    if (moneda === 'USD') return Math.round(monto * tasaDolar * 100) / 100;
+    return monto;
+  }
 
   datos.moneda = 'COP';
-  if (!datos.tipoCambio) datos.tipoCambio = {};
-  datos.tipoCambio.COP = 1;
-  /* El tipo de cambio del dolar tambien cambia: antes era "1 USD = 3.75 PEN",
-     ahora es "1 USD = 4300 COP". */
-  datos.tipoCambio.USD = 4300;
-  delete datos.tipoCambio.PEN;
+  datos.monedas = { COP: { nombre: 'Peso colombiano', simbolo: '$' } };
+  datos.tipoCambio = { COP: 1 };
 
   ['movimientos', 'deudas', 'presupuestos', 'metas', 'recurrentes'].forEach(function (k) {
     (datos[k] || []).forEach(function (x) {
-      if (x.moneda === 'PEN') x.moneda = 'COP';
+      const m0 = x.moneda;
+      if (m0 && m0 !== 'COP') {
+        if (x.monto != null) x.monto = aPesos(x.monto, m0);
+        if (x.montoTotal != null) x.montoTotal = aPesos(x.montoTotal, m0);
+        if (x.limite != null) x.limite = aPesos(x.limite, m0);
+        if (x.objetivo != null) x.objetivo = aPesos(x.objetivo, m0);
+        x.moneda = 'COP';
+      }
     });
   });
 
@@ -99,8 +109,8 @@ function cargarEstado() {
   datos = migrarMoneda(datos);
   const base = estadoVacio();
   ESTADO = Object.assign(base, datos);
-  ESTADO.monedas = Object.assign(JSON.parse(JSON.stringify(MONEDAS_INICIALES)), datos.monedas || {});
-  ESTADO.tipoCambio = Object.assign({ COP: 1, USD: 4300 }, datos.tipoCambio || {});
+  ESTADO.monedas = JSON.parse(JSON.stringify(MONEDAS_INICIALES));
+  ESTADO.tipoCambio = { COP: 1 };
   ESTADO.ajustes = Object.assign({ instalable: false, demo: false, modo: 'auto', clave: '' }, datos.ajustes || {});
   ['categorias', 'cuentas', 'movimientos', 'deudas', 'recurrentes', 'presupuestos', 'metas'].forEach(function (k) {
     if (!Array.isArray(ESTADO[k])) ESTADO[k] = [];
@@ -158,10 +168,6 @@ function convertir(monto, moneda, destino) {
 
 function aMonedaBase(monto, moneda) {
   return moneda === 'COP' ? redondear2(monto) : redondear2(monto * tasa(moneda));
-}
-
-function simbolosMoneda() {
-  return Object.keys(ESTADO.monedas);
 }
 
 /* ---------- movimientos ---------- */
@@ -228,18 +234,6 @@ function totalesDe(movs, monedaDestino) {
     ingresosPendientes: redondear2(pendIngresos),
     gastosPendientes: redondear2(pendGastos)
   };
-}
-
-function totalesPorMoneda(movs) {
-  const res = {};
-  movs.forEach(function (m) {
-    const c = m.moneda || 'COP';
-    if (!res[c]) res[c] = { ingresos: 0, gastos: 0 };
-    if (m.tipo === 'ingreso') res[c].ingresos = redondear2(res[c].ingresos + m.monto);
-    else res[c].gastos = redondear2(res[c].gastos + m.monto);
-  });
-  Object.keys(res).forEach(function (c) { res[c].balance = redondear2(res[c].ingresos - res[c].gastos); });
-  return res;
 }
 
 function desglosePorCategoria(movs, tipo, monedaDestino) {
@@ -441,7 +435,7 @@ function datosDemo() {
   meses.forEach(function (m, idx) {
     mov.push({ tipo: 'ingreso', monto: 3200000, moneda: 'COP', fecha: m + '-05', categoriaId: cat('c_sueldo'), cuentaId: 'k_principal', nota: 'Sueldo mensual', estado: 'pagado' });
     if (idx === 2) {
-      mov.push({ tipo: 'ingreso', monto: 850, moneda: 'USD', fecha: m + '-14', categoriaId: cat('c_freelance'), cuentaId: 'k_movil', nota: 'Trabajo por la tarde', estado: 'pagado' });
+      mov.push({ tipo: 'ingreso', monto: 3655000, moneda: 'COP', fecha: m + '-14', categoriaId: cat('c_freelance'), cuentaId: 'k_movil', nota: 'Trabajo por la tarde', estado: 'pagado' });
     }
     const gastos = [
       ['c_alimentacion', 620000, 'k_efectivo', 'Supermercado y mercado'],

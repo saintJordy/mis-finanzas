@@ -131,6 +131,8 @@ function restablecerEnBlanco() {
 /* ---------- pantalla de bloqueo al abrir la app ---------- */
 
 function abrirPantallaBloqueo() {
+  const hayClave = claveConfigurada();
+
   const velo = document.createElement('div');
   velo.className = 'bloqueo';
   velo.id = 'pantalla-bloqueo';
@@ -140,16 +142,27 @@ function abrirPantallaBloqueo() {
         '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>' +
       '</div>' +
       '<h2>Mis Finanzas</h2>' +
-      '<div class="sub">Escribe tu clave de 4 dígitos para entrar.</div>' +
+      '<div class="sub">' + (hayClave
+        ? 'Escribe tu clave de 4 dígitos para entrar.'
+        : 'Crea tu clave de 4 dígitos. La app la pedirá cada vez que se abra.') + '</div>' +
       '<input id="pin-entrada" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" placeholder="••••" aria-label="Clave de 4 dígitos">' +
+      (hayClave ? '' : '<input id="pin-entrada2" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" placeholder="••••" aria-label="Repite la clave" style="margin-top:10px">') +
       '<div class="bloqueo-error" id="bloqueo-error"></div>' +
-      '<button type="button" class="btn primario bloque" id="bloqueo-entrar">Entrar</button>' +
+      '<button type="button" class="btn primario bloque" id="bloqueo-entrar" style="margin-top:12px">' + (hayClave ? 'Entrar' : 'Guardar y entrar') + '</button>' +
       '<div class="bloqueo-ayuda">Los datos siguen guardados en este dispositivo.<br>Si olvidaste la clave, tienes que borrar los datos del sitio en el navegador.</div>' +
     '</div>';
   document.body.appendChild(velo);
 
   const entrada = $('#pin-entrada', velo);
+  const entrada2 = hayClave ? null : $('#pin-entrada2', velo);
   const error = $('#bloqueo-error', velo);
+
+  function entrar() {
+    velo.remove();
+    document.body.style.overflow = '';
+    render();
+    toast('Bienvenido', 'ok');
+  }
 
   function intentar() {
     const v = (entrada.value || '').trim();
@@ -159,16 +172,25 @@ function abrirPantallaBloqueo() {
       entrada.focus();
       return;
     }
+    if (!hayClave) {
+      const w = (entrada2.value || '').trim();
+      if (w !== v) {
+        error.textContent = 'Las dos claves no son iguales.';
+        entrada2.value = '';
+        entrada2.focus();
+        return;
+      }
+      guardarClave(v);
+      entrar();
+      return;
+    }
     if (!claveEsCorrecta(v)) {
       error.textContent = 'Clave incorrecta.';
       entrada.value = '';
       entrada.focus();
       return;
     }
-    velo.remove();
-    document.body.style.overflow = '';
-    render();
-    toast('Bienvenido', 'ok');
+    entrar();
   }
 
   $('#bloqueo-entrar', velo).addEventListener('click', intentar);
@@ -180,9 +202,9 @@ function abrirPantallaBloqueo() {
   setTimeout(function () { entrada.focus(); }, 80);
 }
 
-/* Si hay clave, la app se abre bloqueada hasta escribirla.
-   Si no hay clave todavía, la app abre normal (la clave se crea en Ajustes). */
+/* La app se abre siempre bloqueada: si no hay clave, la primera vez se crea.
+   La APK del celular es la excepción (allí no se pide la clave al abrir). */
 function bloquearSiHayClave() {
-  if (!claveConfigurada()) return;
+  if (window.__MF_SIN_BLOQUEO === true) return;
   abrirPantallaBloqueo();
 }

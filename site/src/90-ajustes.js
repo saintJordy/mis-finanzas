@@ -9,12 +9,7 @@ function renderAjustes() {
   let html = '';
 
   html += '<div class="seccion tarjeta"><h3>💱 Moneda</h3>' +
-    '<div class="fila">' +
-      '<div><label for="aj-moneda">Moneda por defecto</label><select id="aj-moneda">' + opcionesMonedas(ESTADO.moneda) + '</select></div>' +
-      '<div><label for="aj-tasa">Tipo de cambio (1 ' + esc(simboloMoneda('USD')) + ' = ? ' + esc(simboloMoneda('COP')) + ')</label>' +
-      '<input id="aj-tasa" type="number" step="0.001" min="0.001" value="' + (ESTADO.tipoCambio.USD || 4300) + '"></div>' +
-    '</div>' +
-    '<div class="pequeno mt">Los totales del resumen se convierten a la moneda por defecto. Los movimientos guardan su propia moneda.</div>' +
+    '<div class="pequeno">Todo se maneja en <b>pesos colombianos ($)</b>. No hay conversión: lo que registras es lo que ves en el resumen, en las cuotas y en el PDF.</div>' +
     '</div>';
 
   html += '<div class="seccion tarjeta"><h3>🏷️ Categorías <span class="contador">' + ESTADO.categorias.length + '</span></h3>' +
@@ -90,7 +85,7 @@ function renderAjustes() {
 
   html += '<div class="seccion tarjeta"><h3>🔐 Clave interna</h3>' +
     '<div class="pequeno mb">Clave de 4 dígitos que pides para dejar la app en blanco o borrar todo. Se guarda solo en este dispositivo, como hash, y nunca sale por la red.</div>' +
-    '<div class="fila-info"><span>Estado</span><b>' + (claveConfigurada() ? 'Clave configurada' : 'Sin clave') + '</b></div>' +
+    '<div class="fila-info"><span>Estado</span><b>' + (claveConfigurada() ? 'Clave configurada' : 'Sin clave (se creará al abrir la app)') + '</b></div>' +
     '<div class="botonera">' +
       '<button class="btn" id="btn-clave">' + (claveConfigurada() ? 'Cambiar la clave' : 'Establecer clave') + '</button>' +
       (claveConfigurada() ? '<button class="btn chico peligro" id="btn-quitar-clave">Quitar la clave</button>' : '') +
@@ -105,16 +100,6 @@ function renderAjustes() {
 
   cont.innerHTML = html;
 
-  $('#aj-moneda', cont).addEventListener('change', function (e) {
-    ESTADO.moneda = e.target.value;
-    guardarEstado();
-    render();
-    toast('Moneda por defecto: ' + ESTADO.monedas[ESTADO.moneda].nombre, 'ok');
-  });
-  $('#aj-tasa', cont).addEventListener('change', function (e) {
-    const v = Number(e.target.value);
-    if (v > 0) { ESTADO.tipoCambio.USD = v; guardarEstado(); render(); toast('Tipo de cambio actualizado', 'ok'); }
-  });
   $('#btn-cat-nueva', cont).addEventListener('click', function () { abrirFormCategoria(); });
   $('#btn-cuenta-nueva', cont).addEventListener('click', function () { abrirFormCuenta(); });
   $('#btn-exportar-json', cont).addEventListener('click', exportarCopia);
@@ -427,10 +412,11 @@ function fusionarDatos(datos) {
     ESTADO[lista] = existentes;
   });
 
-  /* Los ajustes del archivo se adoptan si el de este dispositivo está vacío. */
-  if (datos.moneda) ESTADO.moneda = datos.moneda;
-  if (datos.tipoCambio) ESTADO.tipoCambio = Object.assign(ESTADO.tipoCambio, datos.tipoCambio);
-  if (datos.monedas) ESTADO.monedas = Object.assign(ESTADO.monedas, datos.monedas);
+  /* La copia puede venir de otra version: se pasa a pesos antes de adoptarla. */
+  datos = migrarMoneda(datos);
+  ESTADO.moneda = 'COP';
+  ESTADO.monedas = JSON.parse(JSON.stringify(MONEDAS_INICIALES));
+  ESTADO.tipoCambio = { COP: 1 };
 
   return resultado;
 }

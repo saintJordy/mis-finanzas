@@ -79,7 +79,7 @@ function numero(n, dec) {
 }
 
 function simboloMoneda(cod) {
-  const m = { COP: '$', USD: 'US$', EUR: '€', MXN: '$', ARS: '$', CLP: '$' };
+  const m = { COP: '$' };
   return m[cod] || cod + ' ';
 }
 

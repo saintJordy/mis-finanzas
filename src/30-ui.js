@@ -103,12 +103,6 @@ function opcionesCuentas(seleccionado) {
   }).join('');
 }
 
-function opcionesMonedas(seleccionado) {
-  return simbolosMoneda().map(function (m) {
-    return '<option value="' + m + '"' + (m === seleccionado ? ' selected' : '') + '>' + esc(ESTADO.monedas[m].nombre + ' (' + simboloMoneda(m) + ')') + '</option>';
-  }).join('');
-}
-
 function opcionesMeses(seleccionado) {
   const n = 18;
   let html = '';

@@ -182,10 +182,7 @@ function abrirFormDeuda(id) {
         '<option value="persona"' + (!d || d.tipoAcreedor === 'persona' ? ' selected' : '') + '>Persona</option>' +
       '</select></div>' +
     '</div>' +
-    '<div class="fila">' +
-      '<div><label for="fd-monto">Monto total</label><input id="fd-monto" type="number" inputmode="decimal" step="0.01" min="0" required placeholder="0.00" value="' + (d ? d.montoTotal : '') + '"></div>' +
-      '<div><label for="fd-moneda">Moneda</label><select id="fd-moneda">' + opcionesMonedas(d ? d.moneda : ESTADO.moneda) + '</select></div>' +
-    '</div>' +
+    '<div class="campo"><label for="fd-monto">Monto total en pesos</label><input id="fd-monto" type="number" inputmode="decimal" step="0.01" min="0" required placeholder="0.00" value="' + (d ? d.montoTotal : '') + '"></div>' +
     '<div class="fila">' +
       '<div><label for="fd-cuotas">Número de cuotas</label><input id="fd-cuotas" type="number" min="1" max="360" step="1" required value="' + (d ? d.numCuotas : 12) + '"></div>' +
       '<div><label for="fd-tasa">Tasa de interés anual (%)</label><input id="fd-tasa" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0 = sin interés" value="' + (d ? (d.tasaAnual || '') : '') + '"></div>' +
@@ -213,7 +210,7 @@ function abrirFormDeuda(id) {
             acreedor: $('#fd-acreedor').value.trim(),
             tipoAcreedor: $('#fd-tipo').value,
             montoTotal: Number($('#fd-monto').value),
-            moneda: $('#fd-moneda').value,
+            moneda: 'COP',
             numCuotas: parseInt($('#fd-cuotas').value, 10),
             tasaAnual: Number($('#fd-tasa').value) || 0,
             fechaInicio: $('#fd-inicio').value,
@@ -249,7 +246,7 @@ function abrirFormDeuda(id) {
     const monto = Number($('#fd-monto').value) || 0;
     const n = parseInt($('#fd-cuotas').value, 10) || 1;
     const tasa = Number($('#fd-tasa').value) || 0;
-    const moneda = $('#fd-moneda').value;
+    const moneda = 'COP';
     const inicio = $('#fd-inicio').value || hoyISO();
     const caja = $('#fd-preview');
     if (!monto) { caja.textContent = 'Completa los datos para ver la cuota calculada.'; return; }
@@ -264,7 +261,7 @@ function abrirFormDeuda(id) {
         : 'Sin interés: ' + dinero(cuotas[0].monto, moneda) + ' por cuota, hasta ' + fechaCorta(ultima.fecha) + '.');
   }
 
-  ['#fd-monto', '#fd-cuotas', '#fd-tasa', '#fd-moneda', '#fd-inicio'].forEach(function (sel) {
+  ['#fd-monto', '#fd-cuotas', '#fd-tasa', '#fd-inicio'].forEach(function (sel) {
     const el = $(sel, api.elemento);
     if (el) el.addEventListener('input', previsualizar);
     if (el) el.addEventListener('change', previsualizar);

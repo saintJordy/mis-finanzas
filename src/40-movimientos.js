@@ -42,6 +42,14 @@ function renderMovimientos() {
   html += '<div class="kpi"><div class="etq">Balance</div><div class="val ' + (tot.balance >= 0 ? 'ok' : 'mal') + '">' + dinero(tot.balance, ESTADO.moneda) + '</div></div>';
   html += '</div>';
 
+  /* Registro rápido, arriba de la lista */
+  html += '<div class="seccion tarjeta"><h3>➕ Registrar</h3>' +
+    '<div class="botonera">' +
+      '<button type="button" class="btn peligro" id="mov-gasto">💸 Nuevo gasto</button>' +
+      '<button type="button" class="btn ok" id="mov-ingreso">💰 Nuevo ingreso</button>' +
+    '</div>' +
+  '</div>';
+
   html += '<div class="seccion tarjeta"><h3>Filtros <span class="contador">' + lista.length + ' movimiento(s)</span></h3>';
   html += '<div class="fila">';
   html += '<div><label for="f-mes">Mes</label><select id="f-mes">' +
@@ -64,7 +72,7 @@ function renderMovimientos() {
 
   html += '<div class="seccion">';
   if (!lista.length) {
-    html += '<div class="vacio">No hay movimientos con estos filtros.<br>Toca <b>+</b> para registrar el primero.</div>';
+    html += '<div class="vacio">No hay movimientos con estos filtros.<br>Toca <b>Nuevo gasto</b> o <b>Nuevo ingreso</b> para registrar el primero.</div>';
   } else {
     html += '<div class="lista">';
     lista.forEach(function (m) {
@@ -76,7 +84,7 @@ function renderMovimientos() {
         '<div class="cuerpo">' +
           '<div class="titulo">' + esc(m.nota || c.nombre) + '</div>' +
           '<div class="sub">' + esc(c.nombre) + ' · ' + esc(k.nombre) + ' · ' + fechaCorta(m.fecha) + '</div>' +
-          '<div class="sub">' + (m.moneda !== ESTADO.moneda ? '<span class="chip">' + esc(simboloMoneda(m.moneda)) + ' ' + numero(m.monto) + '</span> ' : '') +
+          '<div class="sub">' +
             (m.estado === 'pendiente' ? '<span class="chip aviso">Pendiente</span>' : '') +
             (m.comprobante ? '<span class="chip pri">Comprobante</span>' : '') + '</div>' +
         '</div>' +
@@ -111,6 +119,8 @@ function renderMovimientos() {
   });
   $('#btn-exportar-csv').addEventListener('click', exportarCSV);
   $('#btn-importar-csv').addEventListener('click', abrirImportarCSV);
+  $('#mov-gasto').addEventListener('click', function () { abrirFormMovimiento(null, 'gasto'); });
+  $('#mov-ingreso').addEventListener('click', function () { abrirFormMovimiento(null, 'ingreso'); });
 
   $$('[data-accion]', cont).forEach(function (b) {
     b.addEventListener('click', function () {
@@ -133,9 +143,9 @@ function renderMovimientos() {
 
 /* ---------- formulario de alta / edición ---------- */
 
-function abrirFormMovimiento(id) {
+function abrirFormMovimiento(id, tipoPorDefecto) {
   const m = id ? ESTADO.movimientos.find(function (x) { return x.id === id; }) : null;
-  const tipo = m ? m.tipo : 'gasto';
+  const tipo = m ? m.tipo : (tipoPorDefecto || 'gasto');
 
   let cuerpo = '<form id="form-mov" autocomplete="off">' +
     '<div class="interruptor mb" id="fm-tipo" style="width:100%">' +
@@ -144,10 +154,7 @@ function abrirFormMovimiento(id) {
     '</div>' +
     '<input type="hidden" id="fm-id" value="' + esc(id || '') + '">' +
     '<input type="hidden" id="fm-tipo-val" value="' + tipo + '">' +
-    '<div class="fila">' +
-      '<div><label for="fm-monto">Monto</label><input id="fm-monto" type="number" inputmode="decimal" step="0.01" min="0" required placeholder="0.00" value="' + (m ? m.monto : '') + '"></div>' +
-      '<div><label for="fm-moneda">Moneda</label><select id="fm-moneda">' + opcionesMonedas(m ? m.moneda : ESTADO.moneda) + '</select></div>' +
-    '</div>' +
+    '<div class="campo"><label for="fm-monto">Monto en pesos</label><input id="fm-monto" type="number" inputmode="decimal" step="0.01" min="0" required placeholder="0.00" value="' + (m ? m.monto : '') + '"></div>' +
     '<div class="fila">' +
       '<div><label for="fm-fecha">Fecha</label><input id="fm-fecha" type="date" required value="' + esc(m ? m.fecha : hoyISO()) + '"></div>' +
       '<div><label for="fm-estado">Estado</label><select id="fm-estado">' +
@@ -184,7 +191,7 @@ function abrirFormMovimiento(id) {
           const datos = {
             tipo: $('#fm-tipo-val').value,
             monto: Number($('#fm-monto').value),
-            moneda: $('#fm-moneda').value,
+            moneda: 'COP',
             fecha: $('#fm-fecha').value,
             estado: $('#fm-estado').value,
             categoriaId: $('#fm-categoria').value,

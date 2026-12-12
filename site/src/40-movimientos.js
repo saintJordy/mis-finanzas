@@ -84,7 +84,7 @@ function renderMovimientos() {
         '<div class="cuerpo">' +
           '<div class="titulo">' + esc(m.nota || c.nombre) + '</div>' +
           '<div class="sub">' + esc(c.nombre) + ' · ' + esc(k.nombre) + ' · ' + fechaCorta(m.fecha) + '</div>' +
-          '<div class="sub">' + (m.moneda !== ESTADO.moneda ? '<span class="chip">' + esc(simboloMoneda(m.moneda)) + ' ' + numero(m.monto) + '</span> ' : '') +
+          '<div class="sub">' +
             (m.estado === 'pendiente' ? '<span class="chip aviso">Pendiente</span>' : '') +
             (m.comprobante ? '<span class="chip pri">Comprobante</span>' : '') + '</div>' +
         '</div>' +
@@ -154,10 +154,7 @@ function abrirFormMovimiento(id, tipoPorDefecto) {
     '</div>' +
     '<input type="hidden" id="fm-id" value="' + esc(id || '') + '">' +
     '<input type="hidden" id="fm-tipo-val" value="' + tipo + '">' +
-    '<div class="fila">' +
-      '<div><label for="fm-monto">Monto</label><input id="fm-monto" type="number" inputmode="decimal" step="0.01" min="0" required placeholder="0.00" value="' + (m ? m.monto : '') + '"></div>' +
-      '<div><label for="fm-moneda">Moneda</label><select id="fm-moneda">' + opcionesMonedas(m ? m.moneda : ESTADO.moneda) + '</select></div>' +
-    '</div>' +
+    '<div class="campo"><label for="fm-monto">Monto en pesos</label><input id="fm-monto" type="number" inputmode="decimal" step="0.01" min="0" required placeholder="0.00" value="' + (m ? m.monto : '') + '"></div>' +
     '<div class="fila">' +
       '<div><label for="fm-fecha">Fecha</label><input id="fm-fecha" type="date" required value="' + esc(m ? m.fecha : hoyISO()) + '"></div>' +
       '<div><label for="fm-estado">Estado</label><select id="fm-estado">' +
@@ -194,7 +191,7 @@ function abrirFormMovimiento(id, tipoPorDefecto) {
           const datos = {
             tipo: $('#fm-tipo-val').value,
             monto: Number($('#fm-monto').value),
-            moneda: $('#fm-moneda').value,
+            moneda: 'COP',
             fecha: $('#fm-fecha').value,
             estado: $('#fm-estado').value,
             categoriaId: $('#fm-categoria').value,

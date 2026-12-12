@@ -86,8 +86,7 @@ function abrirFormPresupuesto(id) {
         const sel = p ? p.categoriaId === c.id : (c.id === (catsGasto[0] || {}).id);
         return '<option value="' + esc(c.id) + '"' + (sel ? ' selected' : '') + '>' + esc(c.nombre) + '</option>';
       }).join('') + '</select></div>' +
-      '<div class="fila"><div><label for="pr-limite">Límite mensual</label><input id="pr-limite" type="number" step="0.01" min="0" required value="' + (p ? p.limite : '') + '"></div>' +
-      '<div><label for="pr-moneda">Moneda</label><select id="pr-moneda">' + opcionesMonedas(p ? p.moneda : ESTADO.moneda) + '</select></div></div>' +
+      '<div class="campo"><label for="pr-limite">Límite mensual en pesos</label><input id="pr-limite" type="number" step="0.01" min="0" required value="' + (p ? p.limite : '') + '"></div>' +
       '<div class="pequeno">La app te avisa cuando gastes el 80% o más de este límite.</div>',
     botonera: [
       { texto: 'Cancelar' },
@@ -96,7 +95,7 @@ function abrirFormPresupuesto(id) {
         alClicar: function (mo) {
           const categoriaId = $('#pr-cat').value;
           const limite = Number($('#pr-limite').value);
-          const moneda = $('#pr-moneda').value;
+          const moneda = 'COP';
           if (!limite || limite <= 0) { toast('Escribe un límite mayor que cero.', 'mal'); return; }
           if (p) { p.categoriaId = categoriaId; p.limite = limite; p.moneda = moneda; }
           else ESTADO.presupuestos.push({ id: uid('p'), categoriaId: categoriaId, limite: limite, moneda: moneda });
@@ -170,8 +169,7 @@ function abrirFormRecurrente(id) {
     titulo: r ? 'Editar gasto recurrente' : 'Nuevo gasto recurrente',
     cuerpo:
       '<div class="campo"><label for="rc-nombre">Nombre</label><input id="rc-nombre" type="text" required placeholder="Ej.: Alquiler" value="' + esc(r ? r.nombre : '') + '"></div>' +
-      '<div class="fila"><div><label for="rc-monto">Monto</label><input id="rc-monto" type="number" step="0.01" min="0" required value="' + (r ? r.monto : '') + '"></div>' +
-      '<div><label for="rc-moneda">Moneda</label><select id="rc-moneda">' + opcionesMonedas(r ? r.moneda : ESTADO.moneda) + '</select></div></div>' +
+      '<div class="campo"><label for="rc-monto">Monto en pesos</label><input id="rc-monto" type="number" step="0.01" min="0" required value="' + (r ? r.monto : '') + '"></div>' +
       '<div class="fila"><div><label for="rc-dia">Día del mes</label><input id="rc-dia" type="number" min="1" max="31" required value="' + (r ? r.diaMes : 1) + '"></div>' +
       '<div><label for="rc-categoria">Categoría</label><select id="rc-categoria">' + opcionesCategorias('gasto', r ? r.categoriaId : '') + '</select></div></div>' +
       '<div class="campo"><label for="rc-cuenta">Cuenta</label><select id="rc-cuenta">' + opcionesCuentas(r ? r.cuentaId : (ESTADO.cuentas[0] || {}).id) + '</select></div>',
@@ -184,7 +182,7 @@ function abrirFormRecurrente(id) {
             nombre: $('#rc-nombre').value.trim(),
             tipo: 'gasto',
             monto: Number($('#rc-monto').value),
-            moneda: $('#rc-moneda').value,
+            moneda: 'COP',
             diaMes: Math.min(31, Math.max(1, parseInt($('#rc-dia').value, 10) || 1)),
             categoriaId: $('#rc-categoria').value,
             cuentaId: $('#rc-cuenta').value,
@@ -263,8 +261,7 @@ function abrirFormMeta(id) {
     titulo: m ? 'Editar meta' : 'Nueva meta de ahorro',
     cuerpo:
       '<div class="campo"><label for="mt-nombre">Nombre de la meta</label><input id="mt-nombre" type="text" required placeholder="Ej.: Fondo de emergencia" value="' + esc(m ? m.nombre : '') + '"></div>' +
-      '<div class="fila"><div><label for="mt-objetivo">Monto objetivo</label><input id="mt-objetivo" type="number" step="0.01" min="0" required value="' + (m ? m.objetivo : '') + '"></div>' +
-      '<div><label for="mt-moneda">Moneda</label><select id="mt-moneda">' + opcionesMonedas(m ? m.moneda : ESTADO.moneda) + '</select></div></div>' +
+      '<div class="campo"><label for="mt-objetivo">Monto objetivo en pesos</label><input id="mt-objetivo" type="number" step="0.01" min="0" required value="' + (m ? m.objetivo : '') + '"></div>' +
       '<div class="campo"><label for="mt-fecha">Fecha objetivo</label><input id="mt-fecha" type="date" value="' + esc(m ? (m.fechaObjetivo || '') : '') + '"></div>',
     botonera: [
       { texto: 'Cancelar' },
@@ -274,7 +271,7 @@ function abrirFormMeta(id) {
           const datos = {
             nombre: $('#mt-nombre').value.trim(),
             objetivo: Number($('#mt-objetivo').value),
-            moneda: $('#mt-moneda').value,
+            moneda: 'COP',
             fechaObjetivo: $('#mt-fecha').value
           };
           if (!datos.nombre) { toast('Escribe un nombre.', 'mal'); return; }
