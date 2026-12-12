@@ -124,7 +124,7 @@ function registrarServiceWorker() {
     var ya = false;
     try { ya = sessionStorage.getItem('mf_sw_recargado') === '1'; } catch (e) { ya = false; }
     if (ya) return;
-    try { sessionStorage.setItem('mf_sw_recargado', '1'); } catch (e) { /* sin almacenamiento */ }
+    try { sessionStorage.setItem('mf_sw_recargado', '1'); sessionStorage.setItem('mf_recarga_sw', '1'); } catch (e) { /* sin almacenamiento */ }
     location.reload();
   });
 
@@ -156,6 +156,13 @@ function iniciar() {
   construirNavegacion();
   render();
   modoMovilAnterior = esModoMovil();
+
+  /* Si hay clave interna, la app abre bloqueada hasta escribirla.
+     Excepción: la recarga automática que hace el service worker cuando entra
+     una versión nueva (no vuelve a pedir la clave en ese caso). */
+  let recargaDelSw = false;
+  try { recargaDelSw = sessionStorage.getItem('mf_recarga_sw') === '1'; sessionStorage.removeItem('mf_recarga_sw'); } catch (e) { recargaDelSw = false; }
+  if (!recargaDelSw) bloquearSiHayClave();
 
   const fab = $('#fab');
   fab.addEventListener('click', function () {

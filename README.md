@@ -45,14 +45,17 @@ Esta app lo resuelve con tres piezas:
 
 ![Vista de celular](docs/celular-captura.png)
 
-## La clave interna y el reseteo
+## La clave interna, el acceso y el reseteo
 
 La app arranca **en blanco**: no trae datos de ejemplo, así que lo que ves es lo que registras.
 
-Para proteger las acciones que borran información hay una **clave interna de 4 dígitos** (Ajustes → *Clave interna*):
+Para proteger la información hay una **clave interna de 4 dígitos** (Ajustes → *Clave interna*). Esa misma clave hace dos cosas:
 
-- **«Dejar la app en blanco»** borra todo lo del dispositivo (movimientos, deudas, presupuestos, metas, ajustes y la propia clave) y deja la app como recién instalada. Pide la clave y después una confirmación.
-- **«Borrar todos mis datos»** (PC y celular) también pide la clave.
+| Dónde | Qué pasa |
+|---|---|
+| **Al abrir la app** | Si hay clave, la app **arranca bloqueada**: pide los 4 dígitos antes de dejarte usar nada. Sin la clave correcta no se ve ni un dato. |
+| **Al dejar la app en blanco** | Borra todo lo del dispositivo (movimientos, deudas, presupuestos, metas, ajustes y la propia clave) y deja la app como recién instalada. Pide la clave y después una confirmación. |
+| **Al borrar todos los datos** | También pide la clave (en PC y en celular). |
 
 Detalles que importan:
 
@@ -61,7 +64,8 @@ Detalles que importan:
 | La clave se guarda **como hash**, no en texto plano | En el archivo local del dispositivo queda `2085881665`, nunca `1234` |
 | Solo son **4 dígitos**, validados | Si no son 4 números, la app lo dice y no deja seguir |
 | **Nunca sale por la red** | Es local, como todo lo demás de la app |
-| Si no hay clave todavía | La primera vez te pide crearla antes de dejar la app en blanco |
+| Si no hay clave todavía | La app abre normal y la clave se crea en Ajustes; a partir de ahí, la app sí queda bloqueada |
+| Si se olvida la clave | No hay recuperación: hay que borrar los datos del sitio en el navegador y empezar de cero (por eso conviene exportar la copia de seguridad de vez en cuando) |
 
 ## Cómo se usa en 30 segundos
 

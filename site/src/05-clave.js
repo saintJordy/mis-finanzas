@@ -127,3 +127,62 @@ function restablecerEnBlanco() {
       });
   });
 }
+
+/* ---------- pantalla de bloqueo al abrir la app ---------- */
+
+function abrirPantallaBloqueo() {
+  const velo = document.createElement('div');
+  velo.className = 'bloqueo';
+  velo.id = 'pantalla-bloqueo';
+  velo.innerHTML =
+    '<div class="bloqueo-caja" role="dialog" aria-modal="true" aria-label="Clave de acceso">' +
+      '<div class="bloqueo-logo">' +
+        '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>' +
+      '</div>' +
+      '<h2>Mis Finanzas</h2>' +
+      '<div class="sub">Escribe tu clave de 4 dígitos para entrar.</div>' +
+      '<input id="pin-entrada" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" placeholder="••••" aria-label="Clave de 4 dígitos">' +
+      '<div class="bloqueo-error" id="bloqueo-error"></div>' +
+      '<button type="button" class="btn primario bloque" id="bloqueo-entrar">Entrar</button>' +
+      '<div class="bloqueo-ayuda">Los datos siguen guardados en este dispositivo.<br>Si olvidaste la clave, tienes que borrar los datos del sitio en el navegador.</div>' +
+    '</div>';
+  document.body.appendChild(velo);
+
+  const entrada = $('#pin-entrada', velo);
+  const error = $('#bloqueo-error', velo);
+
+  function intentar() {
+    const v = (entrada.value || '').trim();
+    if (!/^[0-9]{4}$/.test(v)) {
+      error.textContent = 'La clave son 4 dígitos, solo números.';
+      entrada.value = '';
+      entrada.focus();
+      return;
+    }
+    if (!claveEsCorrecta(v)) {
+      error.textContent = 'Clave incorrecta.';
+      entrada.value = '';
+      entrada.focus();
+      return;
+    }
+    velo.remove();
+    document.body.style.overflow = '';
+    render();
+    toast('Bienvenido', 'ok');
+  }
+
+  $('#bloqueo-entrar', velo).addEventListener('click', intentar);
+  entrada.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Enter') { ev.preventDefault(); intentar(); }
+  });
+
+  document.body.style.overflow = 'hidden';
+  setTimeout(function () { entrada.focus(); }, 80);
+}
+
+/* Si hay clave, la app se abre bloqueada hasta escribirla.
+   Si no hay clave todavía, la app abre normal (la clave se crea en Ajustes). */
+function bloquearSiHayClave() {
+  if (!claveConfigurada()) return;
+  abrirPantallaBloqueo();
+}
