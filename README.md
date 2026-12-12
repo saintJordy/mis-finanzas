@@ -45,6 +45,16 @@ Esta app lo resuelve con tres piezas:
 
 ![Vista de celular](docs/celular-captura.png)
 
+## La moneda
+
+La app usa **pesos colombianos (COP)** y, como segunda opción, **dólares (US$)**. Cada movimiento
+guarda la moneda en la que lo registraste; los totales del Resumen se convierten a la moneda por
+defecto usando el tipo de cambio de Ajustes.
+
+Si venías de una versión anterior que usaba soles, la app **migra tus datos al abrir**: cambia la
+moneda de lo que ya tenías guardado **sin tocar los montos** y te avisa con un mensaje. Si esos
+montos estaban en soles, puedes convertirlos con el tipo de cambio que tengas en Ajustes.
+
 ## La clave interna, el acceso y el reseteo
 
 La app arranca **en blanco**: no trae datos de ejemplo, así que lo que ves es lo que registras.
