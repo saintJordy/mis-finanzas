@@ -11,6 +11,7 @@ const ARCHIVOS = [
   './iconos/icono-512.png',
   './iconos/icono-maskable-512.png',
   './src/00-util.js',
+  './src/05-clave.js',
   './src/10-store.js',
   './src/20-charts.js',
   './src/30-ui.js',

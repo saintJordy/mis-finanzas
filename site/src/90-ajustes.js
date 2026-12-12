@@ -88,6 +88,18 @@ function renderAjustes() {
     '<div class="pequeno mb">Elimina todos los movimientos, deudas, metas y ajustes de este dispositivo. Exporta una copia antes si quieres conservarlos.</div>' +
     '<div class="botonera"><button class="btn peligro" id="btn-borrar-todo">Borrar todos mis datos</button></div></div>';
 
+  html += '<div class="seccion tarjeta"><h3>🔐 Clave interna</h3>' +
+    '<div class="pequeno mb">Clave de 4 dígitos que pides para dejar la app en blanco o borrar todo. Se guarda solo en este dispositivo, como hash, y nunca sale por la red.</div>' +
+    '<div class="fila-info"><span>Estado</span><b>' + (claveConfigurada() ? 'Clave configurada' : 'Sin clave') + '</b></div>' +
+    '<div class="botonera">' +
+      '<button class="btn" id="btn-clave">' + (claveConfigurada() ? 'Cambiar la clave' : 'Establecer clave') + '</button>' +
+      (claveConfigurada() ? '<button class="btn chico peligro" id="btn-quitar-clave">Quitar la clave</button>' : '') +
+    '</div></div>';
+
+  html += '<div class="seccion tarjeta"><h3>♻️ Dejar la app en blanco</h3>' +
+    '<div class="pequeno mb">Borra todo lo que hay en este dispositivo (movimientos, deudas, presupuestos, metas, ajustes y la clave) y deja la app como recién instalada. Pide tu clave de 4 dígitos.</div>' +
+    '<div class="botonera"><button class="btn peligro" id="btn-restablecer">Dejar la app en blanco</button></div></div>';
+
   html += '<div class="seccion centrado pequeno">Mis Finanzas · funciona sin conexión · los datos viven en este dispositivo<br>Versión 1.0 · ' +
     ESTADO.movimientos.length + ' movimiento(s) · ' + ESTADO.deudas.length + ' deuda(s)</div>';
 
@@ -176,14 +188,40 @@ function renderAjustes() {
     });
   });
   $('#btn-borrar-todo', cont).addEventListener('click', function () {
-    confirmar('Borrar todos los datos', 'Se borrará toda tu información en ESTE dispositivo. Si quieres conservarla, exporta una copia de seguridad antes.', 'Borrar todo')
-      .then(function (ok) {
-        if (!ok) return;
-        borrarTodo();
-        render();
-        toast('Todos los datos fueron borrados', 'ok');
-      });
+    pedirClave({
+      titulo: 'Borrar todos los datos',
+      texto: 'Escribe tu clave de 4 dígitos para borrar todos los datos de este dispositivo.'
+    }).then(function (ok) {
+      if (!ok) return;
+      confirmar('Borrar todos los datos', 'Se borrará toda tu información en ESTE dispositivo. Si quieres conservarla, exporta una copia de seguridad antes.', 'Borrar todo')
+        .then(function (ok2) {
+          if (!ok2) return;
+          borrarTodo();
+          render();
+          toast('Todos los datos fueron borrados', 'ok');
+        });
+    });
   });
+
+  $('#btn-clave', cont).addEventListener('click', function () {
+    crearClave(claveConfigurada() ? 'Escribe la nueva clave de 4 dígitos.' : 'Crea una clave de 4 dígitos para proteger el borrado de datos.').then(function (ok) {
+      if (ok) render();
+    });
+  });
+
+  const btnQuitarClave = $('#btn-quitar-clave', cont);
+  if (btnQuitarClave) {
+    btnQuitarClave.addEventListener('click', function () {
+      confirmar('Quitar la clave', 'Las acciones que borran datos volverán a pedir confirmación sin clave.', 'Quitar').then(function (ok) {
+        if (!ok) return;
+        quitarClave();
+        render();
+        toast('Clave quitada', 'ok');
+      });
+    });
+  }
+
+  $('#btn-restablecer', cont).addEventListener('click', restablecerEnBlanco);
 
   $$('[data-cat]', cont).forEach(function (b) {
     b.addEventListener('click', function () {

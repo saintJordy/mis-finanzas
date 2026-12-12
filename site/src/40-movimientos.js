@@ -42,6 +42,14 @@ function renderMovimientos() {
   html += '<div class="kpi"><div class="etq">Balance</div><div class="val ' + (tot.balance >= 0 ? 'ok' : 'mal') + '">' + dinero(tot.balance, ESTADO.moneda) + '</div></div>';
   html += '</div>';
 
+  /* Registro rápido, arriba de la lista */
+  html += '<div class="seccion tarjeta"><h3>➕ Registrar</h3>' +
+    '<div class="botonera">' +
+      '<button type="button" class="btn peligro" id="mov-gasto">💸 Nuevo gasto</button>' +
+      '<button type="button" class="btn ok" id="mov-ingreso">💰 Nuevo ingreso</button>' +
+    '</div>' +
+  '</div>';
+
   html += '<div class="seccion tarjeta"><h3>Filtros <span class="contador">' + lista.length + ' movimiento(s)</span></h3>';
   html += '<div class="fila">';
   html += '<div><label for="f-mes">Mes</label><select id="f-mes">' +
@@ -64,7 +72,7 @@ function renderMovimientos() {
 
   html += '<div class="seccion">';
   if (!lista.length) {
-    html += '<div class="vacio">No hay movimientos con estos filtros.<br>Toca <b>+</b> para registrar el primero.</div>';
+    html += '<div class="vacio">No hay movimientos con estos filtros.<br>Toca <b>Nuevo gasto</b> o <b>Nuevo ingreso</b> para registrar el primero.</div>';
   } else {
     html += '<div class="lista">';
     lista.forEach(function (m) {
@@ -111,6 +119,8 @@ function renderMovimientos() {
   });
   $('#btn-exportar-csv').addEventListener('click', exportarCSV);
   $('#btn-importar-csv').addEventListener('click', abrirImportarCSV);
+  $('#mov-gasto').addEventListener('click', function () { abrirFormMovimiento(null, 'gasto'); });
+  $('#mov-ingreso').addEventListener('click', function () { abrirFormMovimiento(null, 'ingreso'); });
 
   $$('[data-accion]', cont).forEach(function (b) {
     b.addEventListener('click', function () {
@@ -133,9 +143,9 @@ function renderMovimientos() {
 
 /* ---------- formulario de alta / edición ---------- */
 
-function abrirFormMovimiento(id) {
+function abrirFormMovimiento(id, tipoPorDefecto) {
   const m = id ? ESTADO.movimientos.find(function (x) { return x.id === id; }) : null;
-  const tipo = m ? m.tipo : 'gasto';
+  const tipo = m ? m.tipo : (tipoPorDefecto || 'gasto');
 
   let cuerpo = '<form id="form-mov" autocomplete="off">' +
     '<div class="interruptor mb" id="fm-tipo" style="width:100%">' +

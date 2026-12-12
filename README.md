@@ -27,7 +27,7 @@ Esta app lo resuelve con tres piezas:
 
 ## Funciones
 
-- **Resumen** con ingresos, gastos, balance, evolución de los últimos 12 meses, desección por categoría, presupuestos y metas de ahorro.
+- **Resumen** con ingresos, gastos, balance, evolución de los últimos 12 meses, desección por categoría, presupuestos y metas de ahorro, y los botones **Registrar un gasto** / **Registrar un ingreso** a la vista.
 - **Movimientos**: monto, moneda, fecha, categoría, cuenta, nota y **foto del comprobante**. Filtros por mes, tipo y categoría, búsqueda, editar, borrar, marcar pendiente o cobrado, e importar/exportar CSV.
 - **Deudas**: préstamos de banco, tarjeta o persona. Genera el **plan de cuotas mes a mes** (con amortización si hay interés o en partes iguales si no), permite marcar cada cuota como pagada, recalcula el saldo y muestra los **próximos vencimientos**.
 - **Reportes**: consolidado del periodo en A4, **PDF descargable** generado dentro de la app, vista imprimible y compartir por WhatsApp o correo.
@@ -44,6 +44,24 @@ Esta app lo resuelve con tres piezas:
 **En el celular** está la pantalla de captura: registrar en segundos y mandar a la PC.
 
 ![Vista de celular](docs/celular-captura.png)
+
+## La clave interna y el reseteo
+
+La app arranca **en blanco**: no trae datos de ejemplo, así que lo que ves es lo que registras.
+
+Para proteger las acciones que borran información hay una **clave interna de 4 dígitos** (Ajustes → *Clave interna*):
+
+- **«Dejar la app en blanco»** borra todo lo del dispositivo (movimientos, deudas, presupuestos, metas, ajustes y la propia clave) y deja la app como recién instalada. Pide la clave y después una confirmación.
+- **«Borrar todos mis datos»** (PC y celular) también pide la clave.
+
+Detalles que importan:
+
+| | |
+|---|---|
+| La clave se guarda **como hash**, no en texto plano | En el archivo local del dispositivo queda `2085881665`, nunca `1234` |
+| Solo son **4 dígitos**, validados | Si no son 4 números, la app lo dice y no deja seguir |
+| **Nunca sale por la red** | Es local, como todo lo demás de la app |
+| Si no hay clave todavía | La primera vez te pide crearla antes de dejar la app en blanco |
 
 ## Cómo se usa en 30 segundos
 
@@ -86,6 +104,7 @@ index.html              página de la app (con CSS y JS externos)
 app.css                 estilos
 src/                    código de la app, por módulos
   00-util.js             utilidades (formato de números, moneda, archivos)
+  05-clave.js            clave interna de 4 dígitos y reseteo de la app
   10-store.js            estado, persistencia y datos de ejemplo
   20-charts.js           gráficas en SVG
   30-ui.js               componentes de interfaz

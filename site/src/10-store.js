@@ -54,7 +54,7 @@ function estadoVacio() {
     recurrentes: [],
     presupuestos: [],
     metas: [],
-    ajustes: { instalable: false, demo: false, modo: 'auto' }
+    ajustes: { instalable: false, demo: false, modo: 'auto', clave: '' }
   };
 }
 
@@ -70,7 +70,7 @@ function cargarEstado() {
   ESTADO = Object.assign(base, datos);
   ESTADO.monedas = Object.assign(JSON.parse(JSON.stringify(MONEDAS_INICIALES)), datos.monedas || {});
   ESTADO.tipoCambio = Object.assign({ COP: 1, USD: 4300 }, datos.tipoCambio || {});
-  ESTADO.ajustes = Object.assign({ instalable: false, demo: false, modo: 'auto' }, datos.ajustes || {});
+  ESTADO.ajustes = Object.assign({ instalable: false, demo: false, modo: 'auto', clave: '' }, datos.ajustes || {});
   ['categorias', 'cuentas', 'movimientos', 'deudas', 'recurrentes', 'presupuestos', 'metas'].forEach(function (k) {
     if (!Array.isArray(ESTADO[k])) ESTADO[k] = [];
   });

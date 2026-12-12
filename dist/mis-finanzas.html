@@ -1056,6 +1056,137 @@ function repartir(total, n) {
   return partes;
 }
 
+/* ===== 05-clave.js ===== */
+/* Clave interna de 4 dígitos.
+   Protege las acciones que borran información: restablecer la app (dejarla en
+   blanco) y borrar todos los datos. La clave vive solo en este dispositivo,
+   guardada como hash (no en texto plano) y nunca sale por la red. */
+
+function hashClave(texto) {
+  let h = 5381;
+  for (let i = 0; i < texto.length; i++) h = ((h * 33) ^ texto.charCodeAt(i)) >>> 0;
+  return String(h);
+}
+
+function claveConfigurada() {
+  return !!(ESTADO && ESTADO.ajustes && ESTADO.ajustes.clave);
+}
+
+function guardarClave(pin) {
+  if (!ESTADO.ajustes) ESTADO.ajustes = {};
+  ESTADO.ajustes.clave = hashClave(pin);
+  guardarEstado();
+}
+
+function quitarClave() {
+  if (ESTADO.ajustes) ESTADO.ajustes.clave = '';
+  guardarEstado();
+}
+
+function claveEsCorrecta(pin) {
+  return claveConfigurada() && ESTADO.ajustes.clave === hashClave(pin);
+}
+
+/* Cierra el modal y resuelve false si el usuario lo cierra sin confirmar. */
+function resolverSiSeCierra(api, resolve) {
+  const obs = new MutationObserver(function () {
+    if (!document.body.contains(api.velo)) { obs.disconnect(); resolve(false); }
+  });
+  obs.observe(document.body, { childList: true, subtree: true });
+}
+
+/* ---------- crear o cambiar la clave ---------- */
+
+function crearClave(motivo) {
+  return new Promise(function (resolve) {
+    const api = abrirModal({
+      titulo: 'Clave de 4 dígitos',
+      icono: '🔐',
+      cuerpo: '<p style="margin:0 0 8px">' +
+        (motivo || 'Crea una clave de 4 dígitos. Sirve para confirmar las acciones que borran datos.') + '</p>' +
+        '<div class="campo"><label for="pin-a">Clave</label>' +
+        '<input id="pin-a" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="new-password" placeholder="4 dígitos"></div>' +
+        '<div class="campo"><label for="pin-b">Repite la clave</label>' +
+        '<input id="pin-b" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="new-password" placeholder="4 dígitos"></div>' +
+        '<div class="pequeno">Solo números. Guárdala: si la olvidas, no se puede recuperar.</div>',
+      botonera: [
+        { texto: 'Cancelar' },
+        {
+          texto: 'Guardar clave', clase: 'primario',
+          alClicar: function (m) {
+            const a = ($('#pin-a', m.cuerpo).value || '').trim();
+            const b = ($('#pin-b', m.cuerpo).value || '').trim();
+            if (!/^[0-9]{4}$/.test(a)) { toast('La clave son 4 dígitos, solo números.', 'mal'); return; }
+            if (a !== b) { toast('Las dos claves no son iguales.', 'mal'); return; }
+            guardarClave(a);
+            m.cerrar();
+            resolve(true);
+            toast('Clave guardada en este dispositivo', 'ok');
+          }
+        }
+      ]
+    });
+    resolverSiSeCierra(api, resolve);
+  });
+}
+
+/* ---------- pedir la clave ---------- */
+
+function pedirClave(opciones) {
+  const opts = opciones || {};
+  return new Promise(function (resolve) {
+    /* Si todavía no hay clave, primero se crea. */
+    if (!claveConfigurada()) {
+      crearClave('Crea tu clave de 4 dígitos para poder confirmar esta acción.').then(function (ok) {
+        resolve(ok);
+      });
+      return;
+    }
+
+    const api = abrirModal({
+      titulo: opts.titulo || 'Clave de 4 dígitos',
+      icono: '🔒',
+      cuerpo: '<p style="margin:0 0 8px">' + (opts.texto || 'Escribe tu clave para continuar.') + '</p>' +
+        '<div class="campo"><label for="pin-1">Clave</label>' +
+        '<input id="pin-1" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" placeholder="4 dígitos"></div>',
+      botonera: [
+        { texto: 'Cancelar' },
+        {
+          texto: 'Confirmar', clase: 'primario',
+          alClicar: function (m) {
+            const v = ($('#pin-1', m.cuerpo).value || '').trim();
+            if (!/^[0-9]{4}$/.test(v)) { toast('La clave son 4 dígitos, solo números.', 'mal'); return; }
+            if (!claveEsCorrecta(v)) { toast('Clave incorrecta.', 'mal'); return; }
+            m.cerrar();
+            resolve(true);
+          }
+        }
+      ]
+    });
+    resolverSiSeCierra(api, resolve);
+  });
+}
+
+/* ---------- restablecer: dejar la app en blanco ---------- */
+
+function restablecerEnBlanco() {
+  pedirClave({
+    titulo: 'Dejar la app en blanco',
+    texto: 'Escribe tu clave de 4 dígitos para dejar la app en blanco.'
+  }).then(function (ok) {
+    if (!ok) return;
+    confirmar('Dejar la app en blanco',
+      'Se borra TODO en este dispositivo: movimientos, deudas, presupuestos, metas, ajustes y la clave. La app queda como recién instalada. Exporta una copia antes si quieres conservarlo.',
+      'Dejar en blanco')
+      .then(function (ok2) {
+        if (!ok2) return;
+        borrarTodo();
+        render();
+        toast('App restablecida: quedó en blanco', 'ok');
+      });
+  });
+}
+
 /* ===== 10-store.js ===== */
 /* Almacén local (localStorage) y modelo de datos de la app. Sin cuentas ni servidor. */
 
@@ -1113,7 +1244,7 @@ function estadoVacio() {
     recurrentes: [],
     presupuestos: [],
     metas: [],
-    ajustes: { instalable: false, demo: false, modo: 'auto' }
+    ajustes: { instalable: false, demo: false, modo: 'auto', clave: '' }
   };
 }
 
@@ -1129,7 +1260,7 @@ function cargarEstado() {
   ESTADO = Object.assign(base, datos);
   ESTADO.monedas = Object.assign(JSON.parse(JSON.stringify(MONEDAS_INICIALES)), datos.monedas || {});
   ESTADO.tipoCambio = Object.assign({ COP: 1, USD: 4300 }, datos.tipoCambio || {});
-  ESTADO.ajustes = Object.assign({ instalable: false, demo: false, modo: 'auto' }, datos.ajustes || {});
+  ESTADO.ajustes = Object.assign({ instalable: false, demo: false, modo: 'auto', clave: '' }, datos.ajustes || {});
   ['categorias', 'cuentas', 'movimientos', 'deudas', 'recurrentes', 'presupuestos', 'metas'].forEach(function (k) {
     if (!Array.isArray(ESTADO[k])) ESTADO[k] = [];
   });
@@ -2034,6 +2165,14 @@ function renderMovimientos() {
   html += '<div class="kpi"><div class="etq">Balance</div><div class="val ' + (tot.balance >= 0 ? 'ok' : 'mal') + '">' + dinero(tot.balance, ESTADO.moneda) + '</div></div>';
   html += '</div>';
 
+  /* Registro rápido, arriba de la lista */
+  html += '<div class="seccion tarjeta"><h3>➕ Registrar</h3>' +
+    '<div class="botonera">' +
+      '<button type="button" class="btn peligro" id="mov-gasto">💸 Nuevo gasto</button>' +
+      '<button type="button" class="btn ok" id="mov-ingreso">💰 Nuevo ingreso</button>' +
+    '</div>' +
+  '</div>';
+
   html += '<div class="seccion tarjeta"><h3>Filtros <span class="contador">' + lista.length + ' movimiento(s)</span></h3>';
   html += '<div class="fila">';
   html += '<div><label for="f-mes">Mes</label><select id="f-mes">' +
@@ -2056,7 +2195,7 @@ function renderMovimientos() {
 
   html += '<div class="seccion">';
   if (!lista.length) {
-    html += '<div class="vacio">No hay movimientos con estos filtros.<br>Toca <b>+</b> para registrar el primero.</div>';
+    html += '<div class="vacio">No hay movimientos con estos filtros.<br>Toca <b>Nuevo gasto</b> o <b>Nuevo ingreso</b> para registrar el primero.</div>';
   } else {
     html += '<div class="lista">';
     lista.forEach(function (m) {
@@ -2103,6 +2242,8 @@ function renderMovimientos() {
   });
   $('#btn-exportar-csv').addEventListener('click', exportarCSV);
   $('#btn-importar-csv').addEventListener('click', abrirImportarCSV);
+  $('#mov-gasto').addEventListener('click', function () { abrirFormMovimiento(null, 'gasto'); });
+  $('#mov-ingreso').addEventListener('click', function () { abrirFormMovimiento(null, 'ingreso'); });
 
   $$('[data-accion]', cont).forEach(function (b) {
     b.addEventListener('click', function () {
@@ -2125,9 +2266,9 @@ function renderMovimientos() {
 
 /* ---------- formulario de alta / edición ---------- */
 
-function abrirFormMovimiento(id) {
+function abrirFormMovimiento(id, tipoPorDefecto) {
   const m = id ? ESTADO.movimientos.find(function (x) { return x.id === id; }) : null;
-  const tipo = m ? m.tipo : 'gasto';
+  const tipo = m ? m.tipo : (tipoPorDefecto || 'gasto');
 
   let cuerpo = '<form id="form-mov" autocomplete="off">' +
     '<div class="interruptor mb" id="fm-tipo" style="width:100%">' +
@@ -3058,13 +3199,21 @@ function renderResumen() {
   html += '<div class="kpi"><div class="etq">Saldo de deudas</div><div class="val ' + (saldoDeudas > 0 ? 'mal' : 'ok') + '">' + dinero(saldoDeudas, ESTADO.moneda) + '</div><div class="pie">' + cuotasMes.length + ' cuota(s) este mes</div></div>';
   html += '</div>';
 
-  /* Botón de datos de demostración */
+  /* Registro rápido: los dos botones que se ven de entrada */
+  html += '<div class="seccion tarjeta"><h3>➕ Registrar</h3>' +
+    '<div class="botonera">' +
+      '<button type="button" class="btn peligro" id="res-gasto">💸 Registrar un gasto</button>' +
+      '<button type="button" class="btn ok" id="res-ingreso">💰 Registrar un ingreso</button>' +
+    '</div>' +
+    '<div class="pequeno mt">Es el mismo formulario del botón <b>+</b> de la esquina inferior derecha, pero con el tipo ya elegido.</div>' +
+  '</div>';
+
+  /* La app arranca en blanco: si no hay datos, se explica cómo empezar. */
   if (!ESTADO.movimientos.length) {
     html += '<div class="seccion"><div class="aviso-caja">' +
-      '<b>La app está vacía.</b> Puedes cargar datos de ejemplo para ver cómo funciona, o registrar tus movimientos con el botón <b>+</b>.' +
-      '<div class="botonera" style="margin-top:8px">' +
-      '<button class="btn chico primario" id="btn-demo">Cargar datos de demo</button>' +
-      '</div></div></div>';
+      '<b>Todavía no hay nada registrado.</b> Usa <b>Registrar un gasto</b> o <b>Registrar un ingreso</b> (están arriba) para empezar. ' +
+      'Si solo quieres ver cómo se ve la app llena, puedes cargar datos de ejemplo desde <b>Ajustes</b>.' +
+      '</div></div>';
   }
 
   /* Evolución mes a mes */
@@ -3170,13 +3319,13 @@ function renderResumen() {
     $('#res-hasta', cont).classList.remove('oculto');
   }
 
-  const btnDemo = $('#btn-demo', cont);
-  if (btnDemo) {
-    btnDemo.addEventListener('click', function () {
-      datosDemo();
-      toast('Datos de demo cargados', 'ok');
-      render();
-    });
+  const btnGasto = $('#res-gasto', cont);
+  if (btnGasto) {
+    btnGasto.addEventListener('click', function () { abrirFormMovimiento(null, 'gasto'); });
+  }
+  const btnIngreso = $('#res-ingreso', cont);
+  if (btnIngreso) {
+    btnIngreso.addEventListener('click', function () { abrirFormMovimiento(null, 'ingreso'); });
   }
 }
 
@@ -4056,6 +4205,18 @@ function renderAjustes() {
     '<div class="pequeno mb">Elimina todos los movimientos, deudas, metas y ajustes de este dispositivo. Exporta una copia antes si quieres conservarlos.</div>' +
     '<div class="botonera"><button class="btn peligro" id="btn-borrar-todo">Borrar todos mis datos</button></div></div>';
 
+  html += '<div class="seccion tarjeta"><h3>🔐 Clave interna</h3>' +
+    '<div class="pequeno mb">Clave de 4 dígitos que pides para dejar la app en blanco o borrar todo. Se guarda solo en este dispositivo, como hash, y nunca sale por la red.</div>' +
+    '<div class="fila-info"><span>Estado</span><b>' + (claveConfigurada() ? 'Clave configurada' : 'Sin clave') + '</b></div>' +
+    '<div class="botonera">' +
+      '<button class="btn" id="btn-clave">' + (claveConfigurada() ? 'Cambiar la clave' : 'Establecer clave') + '</button>' +
+      (claveConfigurada() ? '<button class="btn chico peligro" id="btn-quitar-clave">Quitar la clave</button>' : '') +
+    '</div></div>';
+
+  html += '<div class="seccion tarjeta"><h3>♻️ Dejar la app en blanco</h3>' +
+    '<div class="pequeno mb">Borra todo lo que hay en este dispositivo (movimientos, deudas, presupuestos, metas, ajustes y la clave) y deja la app como recién instalada. Pide tu clave de 4 dígitos.</div>' +
+    '<div class="botonera"><button class="btn peligro" id="btn-restablecer">Dejar la app en blanco</button></div></div>';
+
   html += '<div class="seccion centrado pequeno">Mis Finanzas · funciona sin conexión · los datos viven en este dispositivo<br>Versión 1.0 · ' +
     ESTADO.movimientos.length + ' movimiento(s) · ' + ESTADO.deudas.length + ' deuda(s)</div>';
 
@@ -4144,14 +4305,40 @@ function renderAjustes() {
     });
   });
   $('#btn-borrar-todo', cont).addEventListener('click', function () {
-    confirmar('Borrar todos los datos', 'Se borrará toda tu información en ESTE dispositivo. Si quieres conservarla, exporta una copia de seguridad antes.', 'Borrar todo')
-      .then(function (ok) {
-        if (!ok) return;
-        borrarTodo();
-        render();
-        toast('Todos los datos fueron borrados', 'ok');
-      });
+    pedirClave({
+      titulo: 'Borrar todos los datos',
+      texto: 'Escribe tu clave de 4 dígitos para borrar todos los datos de este dispositivo.'
+    }).then(function (ok) {
+      if (!ok) return;
+      confirmar('Borrar todos los datos', 'Se borrará toda tu información en ESTE dispositivo. Si quieres conservarla, exporta una copia de seguridad antes.', 'Borrar todo')
+        .then(function (ok2) {
+          if (!ok2) return;
+          borrarTodo();
+          render();
+          toast('Todos los datos fueron borrados', 'ok');
+        });
+    });
   });
+
+  $('#btn-clave', cont).addEventListener('click', function () {
+    crearClave(claveConfigurada() ? 'Escribe la nueva clave de 4 dígitos.' : 'Crea una clave de 4 dígitos para proteger el borrado de datos.').then(function (ok) {
+      if (ok) render();
+    });
+  });
+
+  const btnQuitarClave = $('#btn-quitar-clave', cont);
+  if (btnQuitarClave) {
+    btnQuitarClave.addEventListener('click', function () {
+      confirmar('Quitar la clave', 'Las acciones que borran datos volverán a pedir confirmación sin clave.', 'Quitar').then(function (ok) {
+        if (!ok) return;
+        quitarClave();
+        render();
+        toast('Clave quitada', 'ok');
+      });
+    });
+  }
+
+  $('#btn-restablecer', cont).addEventListener('click', restablecerEnBlanco);
 
   $$('[data-cat]', cont).forEach(function (b) {
     b.addEventListener('click', function () {
@@ -4937,14 +5124,20 @@ function sincroAbrirAjustesCelular() {
         render();
       });
       $('#sc-borrar', api.elemento).addEventListener('click', function () {
-        confirmar('Borrar todos los datos', 'Se borrará toda tu información en ESTE celular. Si quieres conservarla, exporta una copia de seguridad antes.', 'Borrar todo')
-          .then(function (ok) {
-            if (!ok) return;
-            borrarTodo();
-            api.cerrar();
-            render();
-            toast('Todos los datos fueron borrados', 'ok');
-          });
+        pedirClave({
+          titulo: 'Dejar en blanco',
+          texto: 'Escribe tu clave de 4 dígitos para borrar todos los datos de este celular.'
+        }).then(function (ok) {
+          if (!ok) return;
+          confirmar('Borrar todos los datos', 'Se borrará toda tu información en ESTE celular. Si quieres conservarla, exporta una copia de seguridad antes.', 'Borrar todo')
+            .then(function (ok2) {
+              if (!ok2) return;
+              borrarTodo();
+              api.cerrar();
+              render();
+              toast('Todos los datos fueron borrados', 'ok');
+            });
+        });
       });
       $('#sc-ver-todo', api.elemento).addEventListener('click', function () {
         ESTADO.ajustes.modo = 'pc';

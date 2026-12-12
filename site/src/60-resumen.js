@@ -51,13 +51,21 @@ function renderResumen() {
   html += '<div class="kpi"><div class="etq">Saldo de deudas</div><div class="val ' + (saldoDeudas > 0 ? 'mal' : 'ok') + '">' + dinero(saldoDeudas, ESTADO.moneda) + '</div><div class="pie">' + cuotasMes.length + ' cuota(s) este mes</div></div>';
   html += '</div>';
 
-  /* Botón de datos de demostración */
+  /* Registro rápido: los dos botones que se ven de entrada */
+  html += '<div class="seccion tarjeta"><h3>➕ Registrar</h3>' +
+    '<div class="botonera">' +
+      '<button type="button" class="btn peligro" id="res-gasto">💸 Registrar un gasto</button>' +
+      '<button type="button" class="btn ok" id="res-ingreso">💰 Registrar un ingreso</button>' +
+    '</div>' +
+    '<div class="pequeno mt">Es el mismo formulario del botón <b>+</b> de la esquina inferior derecha, pero con el tipo ya elegido.</div>' +
+  '</div>';
+
+  /* La app arranca en blanco: si no hay datos, se explica cómo empezar. */
   if (!ESTADO.movimientos.length) {
     html += '<div class="seccion"><div class="aviso-caja">' +
-      '<b>La app está vacía.</b> Puedes cargar datos de ejemplo para ver cómo funciona, o registrar tus movimientos con el botón <b>+</b>.' +
-      '<div class="botonera" style="margin-top:8px">' +
-      '<button class="btn chico primario" id="btn-demo">Cargar datos de demo</button>' +
-      '</div></div></div>';
+      '<b>Todavía no hay nada registrado.</b> Usa <b>Registrar un gasto</b> o <b>Registrar un ingreso</b> (están arriba) para empezar. ' +
+      'Si solo quieres ver cómo se ve la app llena, puedes cargar datos de ejemplo desde <b>Ajustes</b>.' +
+      '</div></div>';
   }
 
   /* Evolución mes a mes */
@@ -163,12 +171,12 @@ function renderResumen() {
     $('#res-hasta', cont).classList.remove('oculto');
   }
 
-  const btnDemo = $('#btn-demo', cont);
-  if (btnDemo) {
-    btnDemo.addEventListener('click', function () {
-      datosDemo();
-      toast('Datos de demo cargados', 'ok');
-      render();
-    });
+  const btnGasto = $('#res-gasto', cont);
+  if (btnGasto) {
+    btnGasto.addEventListener('click', function () { abrirFormMovimiento(null, 'gasto'); });
+  }
+  const btnIngreso = $('#res-ingreso', cont);
+  if (btnIngreso) {
+    btnIngreso.addEventListener('click', function () { abrirFormMovimiento(null, 'ingreso'); });
   }
 }

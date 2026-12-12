@@ -532,14 +532,20 @@ function sincroAbrirAjustesCelular() {
         render();
       });
       $('#sc-borrar', api.elemento).addEventListener('click', function () {
-        confirmar('Borrar todos los datos', 'Se borrará toda tu información en ESTE celular. Si quieres conservarla, exporta una copia de seguridad antes.', 'Borrar todo')
-          .then(function (ok) {
-            if (!ok) return;
-            borrarTodo();
-            api.cerrar();
-            render();
-            toast('Todos los datos fueron borrados', 'ok');
-          });
+        pedirClave({
+          titulo: 'Dejar en blanco',
+          texto: 'Escribe tu clave de 4 dígitos para borrar todos los datos de este celular.'
+        }).then(function (ok) {
+          if (!ok) return;
+          confirmar('Borrar todos los datos', 'Se borrará toda tu información en ESTE celular. Si quieres conservarla, exporta una copia de seguridad antes.', 'Borrar todo')
+            .then(function (ok2) {
+              if (!ok2) return;
+              borrarTodo();
+              api.cerrar();
+              render();
+              toast('Todos los datos fueron borrados', 'ok');
+            });
+        });
       });
       $('#sc-ver-todo', api.elemento).addEventListener('click', function () {
         ESTADO.ajustes.modo = 'pc';
