@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mis Finanzas — control de finanzas personales</title>
+<meta name="description" content="Control de finanzas personales: ingresos, gastos, deudas con plan de cuotas y reporte en PDF. Funciona sin conexión, sin cuentas y se instala en el celular y el PC.">
+<meta name="theme-color" content="#2f5bea">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Mis Finanzas">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="iconos/icono-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="iconos/icono-192.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+
+<header class="cabecera">
+  <div class="marca">
+    <div class="logo" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V9"/><path d="M10 19V5"/><path d="M16 19v-7"/><path d="M22 19H2"/></svg>
+    </div>
+    <div>Mis Finanzas<span class="sub">Control personal · sin cuentas · funciona sin internet</span></div>
+  </div>
+  <div class="acciones">
+    <span id="sync-chip" class="chip oculto" title="Sincronización con el celular"></span>
+    <button id="btn-instalar-cabecera" class="btn chico oculto" type="button">⬇️ Instalar</button>
+    <button id="btn-ajustes-cabecera" class="btn btn-icono" type="button" aria-label="Abrir ajustes" title="Ajustes">⚙️</button>
+  </div>
+</header>
+
+<!-- Aviso de la sincronización con el celular (se cierra solo). -->
+<div id="aviso-sincro" class="aviso-sincro oculto" role="status"></div>
+
+<nav class="nav-pestanas" id="nav-pestanas" aria-label="Secciones"></nav>
+
+<main class="envoltura">
+  <section id="vista-captura" class="vista oculto" aria-label="Registrar ingreso o gasto"></section>
+  <section id="vista-resumen" class="vista" aria-label="Resumen"></section>
+  <section id="vista-movimientos" class="vista oculto" aria-label="Ingresos y gastos"></section>
+  <section id="vista-deudas" class="vista oculto" aria-label="Deudas"></section>
+  <section id="vista-reportes" class="vista oculto" aria-label="Reportes"></section>
+  <section id="vista-extras" class="vista oculto" aria-label="Extras"></section>
+  <section id="vista-ajustes" class="vista oculto" aria-label="Ajustes"></section>
+</main>
+
+<nav class="nav-inferior" id="nav-inferior" aria-label="Navegación principal"></nav>
+
+<button class="fab" id="fab" type="button" aria-label="Agregar movimiento">+</button>
+
+<!-- Zona que solo se muestra al imprimir (reporte A4). -->
+<div id="reporte"></div>
+
+<script src="src/00-util.js"></script>
+<script src="src/10-store.js"></script>
+<script src="src/20-charts.js"></script>
+<script src="src/30-ui.js"></script>
+<script src="src/35-captura.js"></script>
+<script src="src/40-movimientos.js"></script>
+<script src="src/50-deudas.js"></script>
+<script src="src/55-pdf.js"></script>
+<script src="src/60-resumen.js"></script>
+<script src="src/70-reportes.js"></script>
+<script src="src/80-extras.js"></script>
+<script src="src/90-ajustes.js"></script>
+<script src="src/93-sync.js"></script>
+<script src="src/95-app.js"></script>
+</body>
+</html>

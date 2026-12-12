@@ -1,0 +1,19 @@
+# datos que llegan del celular (se crean solos)
+datos/
+
+# proyecto Android: toolchain, keystore y compilados (no se versionan)
+android/
+*.apk
+*.jks
+*.keystore
+
+# node
+node_modules/
+npm-debug.log*
+
+# sistema y editores
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
