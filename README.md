@@ -32,8 +32,7 @@ Esta app lo resuelve con tres piezas:
 - **Deudas**: préstamos de banco, tarjeta o persona. Genera el **plan de cuotas mes a mes** (con amortización si hay interés o en partes iguales si no), permite marcar cada cuota como pagada, recalcula el saldo y muestra los **próximos vencimientos**.
 - **Reportes**: consolidado del periodo en A4, **PDF descargable** generado dentro de la app, vista imprimible y compartir por WhatsApp o correo.
 - **Extras**: **presupuestos** por categoría con aviso al llegar al 80 %, **gastos recurrentes** que se autogeneran cada mes y **metas de ahorro** con progreso.
-- **Ajustes**: moneda por defecto (pes o dólares) y tipo de cambio, categorías y cuentas editables, **sincronización con el celular**, copia de seguridad `.json`, instalación de la app y borrado de datos.
-- **Multimoneda**: cada movimiento guarda su propia moneda; los totales del resumen se convierten a la moneda por defecto.
+- **Ajustes**: categorías y cuentas editables, **clave interna de 4 dígitos**, **sincronización con el celular**, copia de seguridad `.json`, instalación de la app y borrado de datos.
 
 ## Las dos vistas
 
@@ -47,25 +46,20 @@ Esta app lo resuelve con tres piezas:
 
 ## La moneda
 
-La app usa **pesos colombianos (COP)** y, como segunda opción, **dólares (US$)**. Cada movimiento
-guarda la moneda en la que lo registraste; los totales del Resumen se convierten a la moneda por
-defecto usando el tipo de cambio de Ajustes.
+La app maneja **solo pesos colombianos ($)**. No hay conversión ni selector de moneda: lo que
+registras es exactamente lo que ves en el resumen, en las cuotas, en los presupuestos y en el PDF.
 
-Si venías de una versión anterior que usaba soles, la app **migra tus datos al abrir**: cambia la
-moneda de lo que ya tenías guardado **sin tocar los montos** y te avisa con un mensaje. Si esos
-montos estaban en soles, puedes convertirlos con el tipo de cambio que tengas en Ajustes.
+Si venías de una versión anterior que usaba soles o dólares, la app **migra tus datos al abrir**:
+
+- Los **soles** cambian de etiqueta **sin tocar el monto** (son cifras que ya habías escrito).
+- Los **dólares** sí se convierten, usando el tipo de cambio que estaba guardado.
 
 ## La clave interna, el acceso y el reseteo
 
-La app arranca **en blanco**: no trae datos de ejemplo, así que lo que ves es lo que registras.
-
-Para proteger la información hay una **clave interna de 4 dígitos** (Ajustes → *Clave interna*). Esa misma clave hace dos cosas:
-
-| Dónde | Qué pasa |
-|---|---|
-| **Al abrir la app** | Si hay clave, la app **arranca bloqueada**: pide los 4 dígitos antes de dejarte usar nada. Sin la clave correcta no se ve ni un dato. |
-| **Al dejar la app en blanco** | Borra todo lo del dispositivo (movimientos, deudas, presupuestos, metas, ajustes y la propia clave) y deja la app como recién instalada. Pide la clave y después una confirmación. |
-| **Al borrar todos los datos** | También pide la clave (en PC y en celular). |
+La app **siempre abre bloqueada**: pide la clave de 4 dígitos antes de dejarte ver o escribir algo.
+La primera vez te pide crearla; después, solo escribirla. En el **celular (la APK)** no se pide la
+clave al abrir, para poder registrar un gasto rápido sin que la app te frene: la clave protege la
+app de la PC, donde está todo el historial.
 
 Detalles que importan:
 
@@ -74,7 +68,8 @@ Detalles que importan:
 | La clave se guarda **como hash**, no en texto plano | En el archivo local del dispositivo queda `2085881665`, nunca `1234` |
 | Solo son **4 dígitos**, validados | Si no son 4 números, la app lo dice y no deja seguir |
 | **Nunca sale por la red** | Es local, como todo lo demás de la app |
-| Si no hay clave todavía | La app abre normal y la clave se crea en Ajustes; a partir de ahí, la app sí queda bloqueada |
+| **"Dejar la app en blanco"** | Borra todo (movimientos, deudas, presupuestos, metas, ajustes y la clave) y deja la app como recién instalada. Pide la clave y luego una confirmación |
+| **"Borrar todos mis datos"** | También pide la clave (en PC y en celular) |
 | Si se olvida la clave | No hay recuperación: hay que borrar los datos del sitio en el navegador y empezar de cero (por eso conviene exportar la copia de seguridad de vez en cuando) |
 
 ## Cómo se usa en 30 segundos
