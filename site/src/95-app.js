@@ -119,7 +119,7 @@ function registrarServiceWorker() {
 
   /* Cuando entra una version nueva del service worker, se recarga la pagina
      una sola vez para que el usuario vea el codigo actualizado y no el de la
-     copia guardada (el que showed PEN cuando la moneda cambio a COP). */
+     copia guardada (la que mostraba la moneda anterior cuando se cambio a COP). */
   navigator.serviceWorker.addEventListener('controllerchange', function () {
     var ya = false;
     try { ya = sessionStorage.getItem('mf_sw_recargado') === '1'; } catch (e) { ya = false; }
