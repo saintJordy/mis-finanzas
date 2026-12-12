@@ -1,6 +1,6 @@
 /* Service worker: guarda la app en el dispositivo para que funcione sin conexión. */
 
-const CACHE = 'mis-finanzas-v3';
+const CACHE = 'mis-finanzas-v4';
 
 const ARCHIVOS = [
   './',

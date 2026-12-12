@@ -116,7 +116,21 @@ function registrarServiceWorker() {
   if (window.__MF_SIN_SW === true) return;
   if (!document.querySelector('link[rel="manifest"]')) return;
   if (location.protocol !== 'http:' && location.protocol !== 'https:') return; /* abierto como archivo local */
-  navigator.serviceWorker.register('sw.js').catch(function (e) { console.warn('No se pudo registrar el service worker:', e); });
+
+  /* Cuando entra una version nueva del service worker, se recarga la pagina
+     una sola vez para que el usuario vea el codigo actualizado y no el de la
+     copia guardada (el que showed PEN cuando la moneda cambio a COP). */
+  navigator.serviceWorker.addEventListener('controllerchange', function () {
+    var ya = false;
+    try { ya = sessionStorage.getItem('mf_sw_recargado') === '1'; } catch (e) { ya = false; }
+    if (ya) return;
+    try { sessionStorage.setItem('mf_sw_recargado', '1'); } catch (e) { /* sin almacenamiento */ }
+    location.reload();
+  });
+
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
+    .then(function (reg) { reg.update(); })
+    .catch(function (e) { console.warn('No se pudo registrar el service worker:', e); });
 }
 
 function iniciar() {
