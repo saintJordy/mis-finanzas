@@ -54,8 +54,38 @@ function estadoVacio() {
     recurrentes: [],
     presupuestos: [],
     metas: [],
-    ajustes: { instalable: false, demo: false, modo: 'auto' }
+    ajustes: { instalable: false, demo: false, modo: 'auto', clave: '' }
   };
+}
+
+/* Migracion de la moneda: la app antes usaba soles (PEN) y ahora usa pesos
+   colombianos (COP). Se cambia la moneda de lo que ya estaba guardado SIN
+   tocar los montos, para que el usuario no pierda lo que ya registro.
+   (Si los montos estaban en soles, la app avisa y se pueden convertir.) */
+function migrarMoneda(datos) {
+  if (!datos || !datos.monedas) return datos;
+  const tieneSoles = datos.monedas.PEN || datos.moneda === 'PEN';
+  if (!tieneSoles) return datos;
+
+  if (!datos.monedas.COP) datos.monedas.COP = { nombre: 'Peso colombiano', simbolo: '$' };
+  delete datos.monedas.PEN;
+
+  datos.moneda = 'COP';
+  if (!datos.tipoCambio) datos.tipoCambio = {};
+  datos.tipoCambio.COP = 1;
+  /* El tipo de cambio del dolar tambien cambia: antes era "1 USD = 3.75 PEN",
+     ahora es "1 USD = 4300 COP". */
+  datos.tipoCambio.USD = 4300;
+  delete datos.tipoCambio.PEN;
+
+  ['movimientos', 'deudas', 'presupuestos', 'metas', 'recurrentes'].forEach(function (k) {
+    (datos[k] || []).forEach(function (x) {
+      if (x.moneda === 'PEN') x.moneda = 'COP';
+    });
+  });
+
+  datos.migrado_a_cop = true;
+  return datos;
 }
 
 function cargarEstado() {
@@ -66,14 +96,22 @@ function cargarEstado() {
     guardarEstado();
     return ESTADO;
   }
+  datos = migrarMoneda(datos);
   const base = estadoVacio();
   ESTADO = Object.assign(base, datos);
   ESTADO.monedas = Object.assign(JSON.parse(JSON.stringify(MONEDAS_INICIALES)), datos.monedas || {});
   ESTADO.tipoCambio = Object.assign({ COP: 1, USD: 4300 }, datos.tipoCambio || {});
-  ESTADO.ajustes = Object.assign({ instalable: false, demo: false, modo: 'auto' }, datos.ajustes || {});
+  ESTADO.ajustes = Object.assign({ instalable: false, demo: false, modo: 'auto', clave: '' }, datos.ajustes || {});
   ['categorias', 'cuentas', 'movimientos', 'deudas', 'recurrentes', 'presupuestos', 'metas'].forEach(function (k) {
     if (!Array.isArray(ESTADO[k])) ESTADO[k] = [];
   });
+  if (ESTADO.migrado_a_cop) {
+    delete ESTADO.migrado_a_cop;
+    guardarEstado();
+    setTimeout(function () {
+      toast('La moneda pasó de soles a pesos. Tus montos quedaron igual; dime si quieres convertirlos.', 'ok', 6);
+    }, 700);
+  }
   return ESTADO;
 }
 
